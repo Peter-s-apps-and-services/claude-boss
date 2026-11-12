@@ -1,0 +1,133 @@
+import Foundation
+
+/// `boss ask`: a question from the manager pinned under Q&A > QUESTIONS until
+/// Peter answers it, the manager clears it, or the task it is linked to is answered.
+public struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let question: String
+    public let options: [String]
+    /// Tasks.md number, checked against `taskTitle` because numbers shift when Tasks.md is reordered.
+    public let task: Int?
+    /// The task's title when asked: a moved number then no longer matches the wrong task.
+    public var taskTitle: String?
+    /// Team whose tile answer also closes this (`--team`, else the task's team when asked).
+    public var team: String?
+    public init(id: String, question: String, options: [String], task: Int?, taskTitle: String? = nil, team: String? = nil) {
+        self.id = id; self.question = question; self.options = options; self.task = task; self.taskTitle = taskTitle
+        self.team = team
+    }
+
+    /// True for the task this question was linked to (number, and title when known).
+    public func isLinked(to t: TaskItem) -> Bool { task == t.number && (taskTitle == nil || taskTitle == t.title) }
+}
+
+/// Body of POST /api/ask (`--done` uses `done` alone).
+public struct AskRequest: Codable, Sendable {
+    public var question: String?
+    public var options: [String]?
+    public var task: Int?
+    public var team: String?
+    public var done: String?
+    /// `--from-queue <n>`: the app builds the question from email-watch queue.jsonl line n.
+    public var fromQueue: Int?
+    public init(question: String? = nil, options: [String]? = nil, task: Int? = nil, team: String? = nil, done: String? = nil) {
+        self.question = question; self.options = options; self.task = task; self.team = team; self.done = done
+    }
+}
+
+public let askMaxQuestion = 4000
+public let askMaxOpen = 20
+public let askMaxOptions = 8
+
+/// `"a | b|c"` -> ["a", "b", "c"]; empty pieces dropped.
+public func parseAskOptions(_ s: String) -> [String] {
+    s.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+}
+
+/// `"Label::why"` -> ("Label", "why"); no `::` -> (o, ""). The label is the answer that gets sent;
+/// the explanation is shown under it on the option card. Applies to `--options` and `- [ ]` lines.
+public func splitOption(_ o: String) -> (label: String, explain: String) {
+    guard let r = o.range(of: "::") else { return (o, "") }
+    let label = o[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
+    let explain = o[r.upperBound...].trimmingCharacters(in: .whitespaces)
+    return label.isEmpty ? (o, "") : (label, explain)
+}
+
+/// Validates a new question; nil error means `q` is ready to append.
+public func newQuestion(_ r: AskRequest, id: String, open: Int) -> (q: OpenQuestion?, error: String?) {
+    let text = (r.question ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return (nil, "question is empty") }
+    guard text.count <= askMaxQuestion else { return (nil, "question longer than \(askMaxQuestion) chars") }
+    guard open < askMaxOpen else { return (nil, "\(askMaxOpen) questions already open; clear some with boss ask --done <id>") }
+    var options: [String] = []   // deduped: each one is a button keyed by its text
+    for o in (r.options ?? []).map({ $0.trimmingCharacters(in: .whitespaces) }) where !o.isEmpty && !options.contains(o) {
+        options.append(o)
+    }
+    guard options.count <= askMaxOptions else { return (nil, "at most \(askMaxOptions) options") }
+    if let t = r.task, t < 1 { return (nil, "task must be a Tasks.md number (1 or more)") }
+    let team = r.team?.trimmingCharacters(in: .whitespaces)
+    return (OpenQuestion(id: id, question: text, options: options, task: r.task, team: team?.isEmpty == false ? team : nil), nil)
+}
+
+/// Typed into the manager when Peter answers `q` in the app. Carries the question (trimmed),
+/// because a question can outlive the manager session that asked it.
+public func askAnswerMessage(_ q: OpenQuestion, _ text: String) -> String {
+    var asked = typedAnswer(q.question) ?? ""
+    if asked.count > 200 { asked = String(asked.prefix(200)) + "…" }
+    let task = q.task.map { ", task \($0)" } ?? ""
+    return "[BOSS] ANSWER Q\(q.id) (\"\(asked)\"\(task)): \(typedAnswer(text) ?? "")"
+}
+
+/// Questions an answer in `team`'s tile closes: linked to that team, or to a task that team runs.
+public func asksClosed(byTeam team: String, asks: [OpenQuestion], tasks: [TaskItem]) -> [OpenQuestion] {
+    let theirs = tasks.filter { $0.team == team }
+    return asks.filter { q in q.team == team || theirs.contains { q.isLinked(to: $0) } }
+}
+
+/// Typed into the manager when a pinned question closes because Peter answered in the team's tile.
+public func askClosedInTileMessage(_ q: OpenQuestion, team: String, answer: String) -> String {
+    var a = typedAnswer(answer) ?? ""
+    if a.count > 300 { a = String(a.prefix(300)) + "…" }
+    return "[BOSS] Q\(q.id) closed: answered in \(team) tile: \(a)"
+}
+
+/// Typed into the manager when a pinned question closes because its task left [?].
+public func askClosedTaskMessage(_ q: OpenQuestion, task: TaskItem) -> String {
+    "[BOSS] Q\(q.id) closed: task \(task.number) \"\(typedAnswer(task.title) ?? "")\" left [?]"
+}
+
+/// A prompt Peter typed into a team tile, as opposed to app or manager text typed there.
+public func isPeterPrompt(_ prompt: String?) -> Bool {
+    guard let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return false }
+    // ponytail: prefix heuristic; app lines start [BOSS] or /, wrapped peer messages start <.
+    return !p.hasPrefix("[BOSS]") && !p.hasPrefix("/") && !p.hasPrefix("<")
+}
+
+/// One question of an AskUserQuestion call, for the click-to-answer card.
+public struct AskPrompt: Equatable, Sendable {
+    public let question: String
+    public let multi: Bool
+    public let options: [String]
+    /// Each option's description ("" when none), same order as `options`.
+    public var notes: [String] = []
+}
+
+/// The questions in an AskUserQuestion tool input; empty when it has none we can show.
+public func askPrompts(_ input: JSONValue?) -> [AskPrompt] {
+    guard case .array(let qs)? = input?["questions"] else { return [] }
+    return qs.compactMap { q in
+        guard let text = q["question"]?.string else { return nil }
+        guard case .array(let opts)? = q["options"] else { return AskPrompt(question: text, multi: false, options: []) }
+        let labeled = opts.filter { $0["label"]?.string != nil }
+        return AskPrompt(question: text, multi: q["multiSelect"] == .bool(true), options: labeled.map { $0["label"]!.string! },
+                         notes: labeled.map { $0["description"]?.string ?? "" })
+    }
+}
+
+/// The tool input with Peter's answers added: Claude Code then skips its terminal selector
+/// and hands the model "question → answer" (checked against Claude Code 2.x).
+public func askAnswered(_ input: JSONValue, _ answers: [String: String]) -> JSONValue {
+    guard case .object(var o) = input else { return input }
+    o["answers"] = .object(answers.mapValues { .string($0) })
+    return .object(o)
+}

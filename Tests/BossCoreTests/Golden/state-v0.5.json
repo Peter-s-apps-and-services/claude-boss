@@ -1,0 +1,80 @@
+{
+  "manager": {
+    "name": "manager",
+    "dir": "/Users/test/Local Dev",
+    "sessionID": "3f2b8c1e-9a4d-4e7b-b6c2-1d5e8f0a7c93",
+    "task": "",
+    "model": "opus",
+    "role": "manager",
+    "prompt": "You are the manager. Read Tasks.md and plan the day."
+  },
+  "teams": [
+    {
+      "name": "billing-fix",
+      "dir": "/Users/test/Local Dev/billing",
+      "sessionID": "a1c4e6f8-2b3d-4f5a-8c7e-9d0b1a2c3e4f",
+      "task": "Fix rounding in invoice totals",
+      "model": "sonnet",
+      "role": "team",
+      "prompt": "Fix rounding in invoice totals. Run the tests before reporting."
+    },
+    {
+      "name": "docs-refresh",
+      "dir": "/Users/test/Local Dev/docs",
+      "sessionID": "5e7d9b1a-3c2f-4a6e-b8d0-7f1e2c4a6b8d",
+      "task": "Refresh the onboarding README",
+      "role": "team"
+    }
+  ],
+  "approveAll": [
+    "billing-fix"
+  ],
+  "afk": true,
+  "remote": false,
+  "dayClosed": false,
+  "today": [
+    {
+      "name": "manager",
+      "dir": "/Users/test/Local Dev",
+      "sessionID": "3f2b8c1e-9a4d-4e7b-b6c2-1d5e8f0a7c93",
+      "task": "",
+      "model": "opus",
+      "role": "manager",
+      "prompt": "You are the manager. Read Tasks.md and plan the day."
+    },
+    {
+      "name": "billing-fix",
+      "dir": "/Users/test/Local Dev/billing",
+      "sessionID": "a1c4e6f8-2b3d-4f5a-8c7e-9d0b1a2c3e4f",
+      "task": "Fix rounding in invoice totals",
+      "model": "sonnet",
+      "role": "team",
+      "prompt": "Fix rounding in invoice totals. Run the tests before reporting."
+    },
+    {
+      "name": "docs-refresh",
+      "dir": "/Users/test/Local Dev/docs",
+      "sessionID": "5e7d9b1a-3c2f-4a6e-b8d0-7f1e2c4a6b8d",
+      "task": "Refresh the onboarding README",
+      "role": "team"
+    },
+    {
+      "name": "old-spike",
+      "dir": "/Users/test/Local Dev/spike",
+      "sessionID": "c9e1a3b5-7d2f-4e8a-9b0c-6a4d2e8f1b3c",
+      "task": "Spike: evaluate SQLite cache",
+      "model": "haiku",
+      "role": "team"
+    }
+  ],
+  "todayDate": "2026-10-01",
+  "costs": {
+    "3f2b8c1e-9a4d-4e7b-b6c2-1d5e8f0a7c93": 1.42,
+    "a1c4e6f8-2b3d-4f5a-8c7e-9d0b1a2c3e4f": 0.87,
+    "5e7d9b1a-3c2f-4a6e-b8d0-7f1e2c4a6b8d": 0.15,
+    "c9e1a3b5-7d2f-4e8a-9b0c-6a4d2e8f1b3c": 0.31
+  },
+  "questions": {
+    "a1c4e6f8-2b3d-4f5a-8c7e-9d0b1a2c3e4f": "Should invoice totals round half-up or half-even?"
+  }
+}

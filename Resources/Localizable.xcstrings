@@ -1,0 +1,1380 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "  BELOW 7:1" : {
+      "extractionState" : "manual"
+    },
+    " and " : {
+      "extractionState" : "manual"
+    },
+    " · AFK" : {
+      "extractionState" : "manual"
+    },
+    " · DAY CLOSED — SAFE TO QUIT" : {
+      "extractionState" : "manual"
+    },
+    " · RESTARTING…" : {
+      "extractionState" : "manual"
+    },
+    " · newest first" : {
+      "extractionState" : "manual"
+    },
+    "%@ NOT REVIEWABLE (%lld)" : {
+      "extractionState" : "manual"
+    },
+    "%@ WANTS TO RUN A COMMAND" : {
+      "extractionState" : "manual"
+    },
+    "%@ did not finish starting last time" : {
+      "extractionState" : "manual"
+    },
+    "%@ needs you" : {
+      "extractionState" : "manual"
+    },
+    "%@ needs you: %@" : {
+      "extractionState" : "manual"
+    },
+    "%@ quit unexpectedly last time: Help > Export Diagnostics makes a zip you can send" : {
+      "extractionState" : "manual"
+    },
+    "%@ tasks, %lld" : {
+      "extractionState" : "manual"
+    },
+    "%@ terminal" : {
+      "extractionState" : "manual"
+    },
+    "%@ used, resets in %@" : {
+      "extractionState" : "manual"
+    },
+    "%@ · %@ · %@ tokens" : {
+      "extractionState" : "manual"
+    },
+    "%@ · %lld/%lld RUNNING" : {
+      "extractionState" : "manual"
+    },
+    "%@ · building v%@ in the background; keep working. Click for the build output." : {
+      "extractionState" : "manual"
+    },
+    "%@ · esc to return" : {
+      "extractionState" : "manual"
+    },
+    "%@ · the update failed; the installed app was not touched. Click for the build log; Update… (⇧⌘U) tries again." : {
+      "extractionState" : "manual"
+    },
+    "%@ · update available: %@" : {
+      "extractionState" : "manual"
+    },
+    "%@ · v%@ is ready. Click to relaunch onto it; your sessions resume." : {
+      "extractionState" : "manual"
+    },
+    "%@, in %@" : {
+      "extractionState" : "manual"
+    },
+    "%@. ↻ resumes it, × closes the tile." : {
+      "extractionState" : "manual"
+    },
+    "%lld MORE WAITING" : {
+      "extractionState" : "manual"
+    },
+    "%lld agents" : {
+      "extractionState" : "manual"
+    },
+    "%lld files" : {
+      "extractionState" : "manual"
+    },
+    "%lld items" : {
+      "extractionState" : "manual"
+    },
+    "%lld messages waiting" : {
+      "extractionState" : "manual"
+    },
+    "%lld running / %lld started" : {
+      "extractionState" : "manual"
+    },
+    "%lld servers" : {
+      "extractionState" : "manual"
+    },
+    "%lld skills" : {
+      "extractionState" : "manual"
+    },
+    "(no changelog section for %@)" : {
+      "extractionState" : "manual"
+    },
+    "(no reason given)" : {
+      "extractionState" : "manual"
+    },
+    "*Shown: the first 128 KB. OPEN IN APP for the rest.*" : {
+      "extractionState" : "manual"
+    },
+    "1 agent" : {
+      "extractionState" : "manual"
+    },
+    "1 message waiting" : {
+      "extractionState" : "manual"
+    },
+    "30D" : {
+      "extractionState" : "manual"
+    },
+    "5H LIMIT" : {
+      "extractionState" : "manual"
+    },
+    "5h reset %@" : {
+      "extractionState" : "manual"
+    },
+    "7D HOURLY" : {
+      "extractionState" : "manual"
+    },
+    "90D" : {
+      "extractionState" : "manual"
+    },
+    "ADD STARTER TASKS" : {
+      "extractionState" : "manual"
+    },
+    "AFK" : {
+      "extractionState" : "manual"
+    },
+    "AFK not delivered yet (busy or asking): %@. Retrying when idle" : {
+      "extractionState" : "manual"
+    },
+    "ALL" : {
+      "extractionState" : "manual"
+    },
+    "ALSO SAVE PICTURE + PALETTE TO TASTE ON APPLY" : {
+      "extractionState" : "manual"
+    },
+    "ALWAYS" : {
+      "extractionState" : "manual"
+    },
+    "ANSWER" : {
+      "extractionState" : "manual"
+    },
+    "ANSWERS %lld" : {
+      "extractionState" : "manual"
+    },
+    "ANSWER…" : {
+      "extractionState" : "manual"
+    },
+    "APPLIES TO SESSIONS STARTED AFTER SAVE" : {
+      "extractionState" : "manual"
+    },
+    "APPLY" : {
+      "extractionState" : "manual"
+    },
+    "APPROVE" : {
+      "extractionState" : "manual"
+    },
+    "APPROVE ALL" : {
+      "extractionState" : "manual"
+    },
+    "APPROVE ALL MINUTES" : {
+      "extractionState" : "manual"
+    },
+    "APPROVE ALL minutes must be a whole number from 1 to 1440." : {
+      "extractionState" : "manual"
+    },
+    "APPROVE ALL on %@ switched off after %lld min" : {
+      "extractionState" : "manual"
+    },
+    "ARE YOU SURE?" : {
+      "extractionState" : "manual"
+    },
+    "ASK" : {
+      "extractionState" : "manual"
+    },
+    "AUTO" : {
+      "extractionState" : "manual"
+    },
+    "AUTO: sessions act without asking (needs auto mode on your plan). ASK: each permission comes to the app. New sessions only." : {
+      "extractionState" : "manual"
+    },
+    "Accent (needs you)" : {
+      "extractionState" : "manual"
+    },
+    "Starter tasks added to Tasks.md: %lld." : {
+      "extractionState" : "manual"
+    },
+    "All starter tasks are already in your task list." : {
+      "extractionState" : "manual"
+    },
+    "Answer no to %@" : {
+      "extractionState" : "manual"
+    },
+    "Answer yes to %@" : {
+      "extractionState" : "manual"
+    },
+    "Answers %@ gives you in chat are kept here until you dismiss them." : {
+      "extractionState" : "manual"
+    },
+    "App messages wait while your draft is in the box. Click to see them." : {
+      "extractionState" : "manual"
+    },
+    "Approve all permission requests" : {
+      "extractionState" : "manual"
+    },
+    "Auto mode is not available to this account: switched to ASK mode (permissions come to the app). Change it in CHECKS" : {
+      "extractionState" : "manual"
+    },
+    "Auto: while a team works or AFK" : {
+      "extractionState" : "manual"
+    },
+    "BACK" : {
+      "extractionState" : "manual"
+    },
+    "BOSS_MANAGER_MODEL '%@' is not a model name: using the default model" : {
+      "extractionState" : "manual"
+    },
+    "BUILDING…" : {
+      "extractionState" : "manual"
+    },
+    "Back to review list" : {
+      "extractionState" : "manual"
+    },
+    "Background" : {
+      "extractionState" : "manual"
+    },
+    "Bigger terminal text (Cmd+=)" : {
+      "extractionState" : "manual"
+    },
+    "Bigger text" : {
+      "extractionState" : "manual"
+    },
+    "Borders" : {
+      "extractionState" : "manual"
+    },
+    "Building %@" : {
+      "extractionState" : "manual"
+    },
+    "CANCEL" : {
+      "extractionState" : "manual"
+    },
+    "CHANGELOG" : {
+      "extractionState" : "manual"
+    },
+    "CHANGELOG.md is not bundled in this build." : {
+      "extractionState" : "manual"
+    },
+    "CHANGES APPLY LIVE" : {
+      "extractionState" : "manual"
+    },
+    "CHECKING…" : {
+      "extractionState" : "manual"
+    },
+    "CHECKS" : {
+      "extractionState" : "manual"
+    },
+    "CHECKS !" : {
+      "extractionState" : "manual"
+    },
+    "CHOOSE…" : {
+      "extractionState" : "manual"
+    },
+    "CLAUDE BOSS RULES" : {
+      "extractionState" : "manual"
+    },
+    "CLAUDE IS LOOKING…" : {
+      "extractionState" : "manual"
+    },
+    "CLOSE" : {
+      "extractionState" : "manual"
+    },
+    "COLORS" : {
+      "extractionState" : "manual"
+    },
+    "COPY" : {
+      "extractionState" : "manual"
+    },
+    "Can't read this file here (permission?). OPEN IN APP still works." : {
+      "extractionState" : "manual"
+    },
+    "Cancel" : {
+      "extractionState" : "manual"
+    },
+    "Cancel gcloud auth" : {
+      "extractionState" : "manual"
+    },
+    "Cancel reply" : {
+      "extractionState" : "manual"
+    },
+    "Cannot read %@:\n%@" : {
+      "extractionState" : "manual"
+    },
+    "Changed %@: it may still be open in another terminal. I closed it there, import anyway." : {
+      "extractionState" : "manual"
+    },
+    "Checking Claude Code…" : {
+      "extractionState" : "manual"
+    },
+    "Checking for updates…" : {
+      "extractionState" : "manual"
+    },
+    "Claude Boss quits and reopens on v%@. Your sessions resume after the relaunch." : {
+      "extractionState" : "manual"
+    },
+    "Claude Code install, login, auto mode, hooks and Remote Control" : {
+      "extractionState" : "manual"
+    },
+    "Close %@" : {
+      "extractionState" : "manual"
+    },
+    "Close this team" : {
+      "extractionState" : "manual"
+    },
+    "Could not open a login window: %@" : {
+      "extractionState" : "manual"
+    },
+    "Could not save the permission mode: %@" : {
+      "extractionState" : "manual"
+    },
+    "Could not save: %@" : {
+      "extractionState" : "manual"
+    },
+    "Could not start %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "Could not write Tasks.md: %@" : {
+      "extractionState" : "manual"
+    },
+    "DARK" : {
+      "extractionState" : "manual"
+    },
+    "DELIVER NOW" : {
+      "extractionState" : "manual"
+    },
+    "DENY" : {
+      "extractionState" : "manual"
+    },
+    "DOCUMENT" : {
+      "extractionState" : "manual"
+    },
+    "DONE" : {
+      "extractionState" : "manual"
+    },
+    "DROP A PICTURE HERE" : {
+      "extractionState" : "manual"
+    },
+    "Dangerously approve every permission request from this team" : {
+      "extractionState" : "manual"
+    },
+    "Day" : {
+      "extractionState" : "manual"
+    },
+    "Delete preset" : {
+      "extractionState" : "manual"
+    },
+    "Dismiss" : {
+      "extractionState" : "manual"
+    },
+    "Dismiss answer" : {
+      "extractionState" : "manual"
+    },
+    "Dismisses this message" : {
+      "extractionState" : "manual"
+    },
+    "EDIT RULES" : {
+      "extractionState" : "manual"
+    },
+    "Enter your name." : {
+      "extractionState" : "manual"
+    },
+    "Estimate from API list prices; SPEND above is Claude Code's own number." : {
+      "extractionState" : "manual"
+    },
+    "Expand %@" : {
+      "extractionState" : "manual"
+    },
+    "Expand / return to matrix" : {
+      "extractionState" : "manual"
+    },
+    "Export Diagnostics…" : {
+      "extractionState" : "manual"
+    },
+    "Export diagnostics failed: %@" : {
+      "extractionState" : "manual"
+    },
+    "FINISH" : {
+      "extractionState" : "manual"
+    },
+    "FIRST-RUN SETUP" : {
+      "extractionState" : "manual"
+    },
+    "FROM A PICTURE" : {
+      "extractionState" : "manual"
+    },
+    "Failed" : {
+      "extractionState" : "manual"
+    },
+    "Finish" : {
+      "extractionState" : "manual"
+    },
+    "Finish the day?" : {
+      "extractionState" : "manual"
+    },
+    "Finish…" : {
+      "extractionState" : "manual"
+    },
+    "GLOBAL CLAUDE.MD" : {
+      "extractionState" : "manual"
+    },
+    "IDLE MASCOT IN EMPTY MATRIX SLOTS" : {
+      "extractionState" : "manual"
+    },
+    "IMPORT" : {
+      "extractionState" : "manual"
+    },
+    "IMPORT SESSION" : {
+      "extractionState" : "manual"
+    },
+    "INSTALL GUIDE" : {
+      "extractionState" : "manual"
+    },
+    "INSTALLING…" : {
+      "extractionState" : "manual"
+    },
+    "IVORY" : {
+      "extractionState" : "manual"
+    },
+    "Image" : {
+      "extractionState" : "manual"
+    },
+    "Image drop failed: could not save it to %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "It can resume the %lld saved team(s) and the manager as usual, or start without resuming them (safe mode). Their state is kept either way." : {
+      "extractionState" : "manual"
+    },
+    "It can resume the %lld saved team(s) as usual, or start without resuming them (safe mode). Their state is kept either way." : {
+      "extractionState" : "manual"
+    },
+    "Keep the name to one short line." : {
+      "extractionState" : "manual"
+    },
+    "Keep-awake failed (IOKit %@): switched off" : {
+      "extractionState" : "manual"
+    },
+    "Keep-awake timer ended: the Mac sleeps normally again" : {
+      "extractionState" : "manual"
+    },
+    "Keeps the Mac and display awake, like caffeinate -i -d. Right-click for a timer or AUTO (awake while any tile is WORKING or AFK is on). Does not work with the lid closed on battery." : {
+      "extractionState" : "manual"
+    },
+    "LEADERBOARD" : {
+      "extractionState" : "manual"
+    },
+    "LIGHT" : {
+      "extractionState" : "manual"
+    },
+    "LOG" : {
+      "extractionState" : "manual"
+    },
+    "LOG IN" : {
+      "extractionState" : "manual"
+    },
+    "Later" : {
+      "extractionState" : "manual"
+    },
+    "MAIL" : {
+      "extractionState" : "manual"
+    },
+    "MANAGER" : {
+      "extractionState" : "manual"
+    },
+    "MARK REVIEWED" : {
+      "extractionState" : "manual"
+    },
+    "MAY BE OPEN ELSEWHERE" : {
+      "extractionState" : "manual"
+    },
+    "MCPS" : {
+      "extractionState" : "manual"
+    },
+    "MODEL" : {
+      "extractionState" : "manual"
+    },
+    "Manager" : {
+      "extractionState" : "manual"
+    },
+    "Manager not running: not sent" : {
+      "extractionState" : "manual"
+    },
+    "Manager terminal" : {
+      "extractionState" : "manual"
+    },
+    "Message box" : {
+      "extractionState" : "manual"
+    },
+    "Missing, outside your home folder, or executable: not opened (executables reveal in Finder)" : {
+      "extractionState" : "manual"
+    },
+    "Muted text" : {
+      "extractionState" : "manual"
+    },
+    "NEEDS YOU" : {
+      "extractionState" : "manual"
+    },
+    "NIGHT" : {
+      "extractionState" : "manual"
+    },
+    "NO" : {
+      "extractionState" : "manual"
+    },
+    "NO NEWER VERSION FOUND" : {
+      "extractionState" : "manual"
+    },
+    "NOIR" : {
+      "extractionState" : "manual"
+    },
+    "NOTE" : {
+      "extractionState" : "manual"
+    },
+    "NOTE %lld" : {
+      "extractionState" : "manual"
+    },
+    "Needs you" : {
+      "extractionState" : "manual"
+    },
+    "Next Terminal" : {
+      "extractionState" : "manual"
+    },
+    "No hook events from %@: tiles will not turn red or show permissions (%@)" : {
+      "extractionState" : "manual"
+    },
+    "No log yet.\n%@ does not exist." : {
+      "extractionState" : "manual"
+    },
+    "No log yet: this task has no team." : {
+      "extractionState" : "manual"
+    },
+    "No log: team name \"%@\" cannot be a log file name." : {
+      "extractionState" : "manual"
+    },
+    "No question written down. Ask %@ what this task waits on." : {
+      "extractionState" : "manual"
+    },
+    "No questions waiting. %@ pins them here when it needs you." : {
+      "extractionState" : "manual"
+    },
+    "Not reviewable, %lld" : {
+      "extractionState" : "manual"
+    },
+    "Note" : {
+      "extractionState" : "manual"
+    },
+    "Note for %@" : {
+      "extractionState" : "manual"
+    },
+    "Note for %@ about this item…" : {
+      "extractionState" : "manual"
+    },
+    "Note, %lld sent" : {
+      "extractionState" : "manual"
+    },
+    "Nothing to open under \"## For %@ to review\"." : {
+      "extractionState" : "manual"
+    },
+    "OK" : {
+      "extractionState" : "manual"
+    },
+    "OPEN ALL" : {
+      "extractionState" : "manual"
+    },
+    "OPEN IN APP" : {
+      "extractionState" : "manual"
+    },
+    "OPEN LOG" : {
+      "extractionState" : "manual"
+    },
+    "OPENS TERMINAL" : {
+      "extractionState" : "manual"
+    },
+    "Off" : {
+      "extractionState" : "manual"
+    },
+    "On" : {
+      "extractionState" : "manual"
+    },
+    "On for 1 hour" : {
+      "extractionState" : "manual"
+    },
+    "On for 2 hours" : {
+      "extractionState" : "manual"
+    },
+    "On for 4 hours" : {
+      "extractionState" : "manual"
+    },
+    "One per line, e.g. \"Never touch ~/Documents/Private\". Added to Rules.md; edit later with EDIT RULES." : {
+      "extractionState" : "manual"
+    },
+    "Only a small copy is sent, to %@. Text is checked for 7:1 contrast." : {
+      "extractionState" : "manual"
+    },
+    "Open %@" : {
+      "extractionState" : "manual"
+    },
+    "Open the changelog" : {
+      "extractionState" : "manual"
+    },
+    "PAPER" : {
+      "extractionState" : "manual"
+    },
+    "PERMISSION · %@" : {
+      "extractionState" : "manual"
+    },
+    "PERMISSION · %@ · +%lld more" : {
+      "extractionState" : "manual"
+    },
+    "PERMISSIONS" : {
+      "extractionState" : "manual"
+    },
+    "PRESETS" : {
+      "extractionState" : "manual"
+    },
+    "PROJECT" : {
+      "extractionState" : "manual"
+    },
+    "PROJECTS FOLDER" : {
+      "extractionState" : "manual"
+    },
+    "Permission request: %@" : {
+      "extractionState" : "manual"
+    },
+    "Pick this session to import" : {
+      "extractionState" : "manual"
+    },
+    "Preset name" : {
+      "extractionState" : "manual"
+    },
+    "Presets and custom colors for the app and terminals" : {
+      "extractionState" : "manual"
+    },
+    "Press START for a fresh manager; IMPORT brings a team back" : {
+      "extractionState" : "manual"
+    },
+    "Previous Terminal" : {
+      "extractionState" : "manual"
+    },
+    "Q%@" : {
+      "extractionState" : "manual"
+    },
+    "Q%@ was withdrawn by the manager" : {
+      "extractionState" : "manual"
+    },
+    "Q%@ · QUESTION FOR YOU" : {
+      "extractionState" : "manual"
+    },
+    "Q&A · %lld Q · %lld A" : {
+      "extractionState" : "manual"
+    },
+    "QUESTIONS %lld" : {
+      "extractionState" : "manual"
+    },
+    "QUEUED — MGR IS BUSY" : {
+      "extractionState" : "manual"
+    },
+    "READY" : {
+      "extractionState" : "manual"
+    },
+    "RECHECK" : {
+      "extractionState" : "manual"
+    },
+    "RECOMMENDED: add starter tasks, beginning with your first real task, so day one is not an empty board. Then setup guides (email, Slack, Taste folder, /log, ...); the manager walks you through each one: do, skip or change any" : {
+      "extractionState" : "manual"
+    },
+    "RELAUNCH" : {
+      "extractionState" : "manual"
+    },
+    "RELAUNCH TO v%@" : {
+      "extractionState" : "manual"
+    },
+    "RELOAD skipped (not idle within 2 min): %@" : {
+      "extractionState" : "manual"
+    },
+    "REMOTE" : {
+      "extractionState" : "manual"
+    },
+    "REMOTE turned off: %@" : {
+      "extractionState" : "manual"
+    },
+    "REPLY…" : {
+      "extractionState" : "manual"
+    },
+    "RESET TO DEFAULT" : {
+      "extractionState" : "manual"
+    },
+    "RESTART" : {
+      "extractionState" : "manual"
+    },
+    "RESUME" : {
+      "extractionState" : "manual"
+    },
+    "REVIEW" : {
+      "extractionState" : "manual"
+    },
+    "REVIEW %lld" : {
+      "extractionState" : "manual"
+    },
+    "REVIEWED" : {
+      "extractionState" : "manual"
+    },
+    "RULES" : {
+      "extractionState" : "manual"
+    },
+    "RUN" : {
+      "extractionState" : "manual"
+    },
+    "RUNNING   v%@ · %@" : {
+      "extractionState" : "manual"
+    },
+    "RUNS IN BACKGROUND" : {
+      "extractionState" : "manual"
+    },
+    "Recent messages" : {
+      "extractionState" : "manual"
+    },
+    "Recent messages, %lld" : {
+      "extractionState" : "manual"
+    },
+    "Relaunch Now" : {
+      "extractionState" : "manual"
+    },
+    "Relaunch to v%@?" : {
+      "extractionState" : "manual"
+    },
+    "Reload Skills and Plugins" : {
+      "extractionState" : "manual"
+    },
+    "Remote" : {
+      "extractionState" : "manual"
+    },
+    "Reply to %@" : {
+      "extractionState" : "manual"
+    },
+    "Restart" : {
+      "extractionState" : "manual"
+    },
+    "Restart the manager?" : {
+      "extractionState" : "manual"
+    },
+    "Restart…" : {
+      "extractionState" : "manual"
+    },
+    "Resume" : {
+      "extractionState" : "manual"
+    },
+    "Resume %@" : {
+      "extractionState" : "manual"
+    },
+    "Resume this session" : {
+      "extractionState" : "manual"
+    },
+    "Return to Matrix" : {
+      "extractionState" : "manual"
+    },
+    "Return to matrix" : {
+      "extractionState" : "manual"
+    },
+    "SAVE" : {
+      "extractionState" : "manual"
+    },
+    "SAVE AS PRESET" : {
+      "extractionState" : "manual"
+    },
+    "SEND" : {
+      "extractionState" : "manual"
+    },
+    "SEND ⌘↵" : {
+      "extractionState" : "manual"
+    },
+    "SENT TO MGR…" : {
+      "extractionState" : "manual"
+    },
+    "SEPIA" : {
+      "extractionState" : "manual"
+    },
+    "SESSION NOTE · %@" : {
+      "extractionState" : "manual"
+    },
+    "SETTINGS" : {
+      "extractionState" : "manual"
+    },
+    "SF Mono (default)" : {
+      "extractionState" : "manual"
+    },
+    "SKILLS" : {
+      "extractionState" : "manual"
+    },
+    "SOOT" : {
+      "extractionState" : "manual"
+    },
+    "SPEND" : {
+      "extractionState" : "manual"
+    },
+    "START" : {
+      "extractionState" : "manual"
+    },
+    "START ANYWAY" : {
+      "extractionState" : "manual"
+    },
+    "START IS BLOCKED" : {
+      "extractionState" : "manual"
+    },
+    "START ends this manager session and starts a fresh one. Its current reply will be cut off." : {
+      "extractionState" : "manual"
+    },
+    "Safe mode: started without resuming %lld team(s) and the manager. " : {
+      "extractionState" : "manual"
+    },
+    "Search sessions" : {
+      "extractionState" : "manual"
+    },
+    "Send a note about this item to the team that listed it" : {
+      "extractionState" : "manual"
+    },
+    "Send note" : {
+      "extractionState" : "manual"
+    },
+    "Sends them if your box is empty. Text in your box is never typed over." : {
+      "extractionState" : "manual"
+    },
+    "Session exited unexpectedly" : {
+      "extractionState" : "manual"
+    },
+    "Settings…" : {
+      "extractionState" : "manual"
+    },
+    "Setup failed: %@" : {
+      "extractionState" : "manual"
+    },
+    "Show %@ transcript in Finder" : {
+      "extractionState" : "manual"
+    },
+    "Show GCLOUD AUTH (checks your gcloud login every 10 min; for teams that use Google Cloud)" : {
+      "extractionState" : "manual"
+    },
+    "Show another mascot scene" : {
+      "extractionState" : "manual"
+    },
+    "Show the full transcript in Finder" : {
+      "extractionState" : "manual"
+    },
+    "Smaller terminal text (Cmd+-)" : {
+      "extractionState" : "manual"
+    },
+    "Smaller text" : {
+      "extractionState" : "manual"
+    },
+    "Standing rules: EDIT RULES in the manager column. A test instance (BOSS_VAULT) ignores the workspace." : {
+      "extractionState" : "manual"
+    },
+    "Start" : {
+      "extractionState" : "manual"
+    },
+    "Start Without Resuming" : {
+      "extractionState" : "manual"
+    },
+    "Start fresh" : {
+      "extractionState" : "manual"
+    },
+    "TASK" : {
+      "extractionState" : "manual"
+    },
+    "TASK %lld · ANSWER" : {
+      "extractionState" : "manual"
+    },
+    "TASK %lld · REVIEW %lld" : {
+      "extractionState" : "manual"
+    },
+    "TASKS %lld" : {
+      "extractionState" : "manual"
+    },
+    "TASKS.MD" : {
+      "extractionState" : "manual"
+    },
+    "TEAM" : {
+      "extractionState" : "manual"
+    },
+    "TEAM LOG" : {
+      "extractionState" : "manual"
+    },
+    "TEAM NAME" : {
+      "extractionState" : "manual"
+    },
+    "TERMINAL HUES  (NORMAL · BRIGHT)" : {
+      "extractionState" : "manual"
+    },
+    "TEXT %lldPT" : {
+      "extractionState" : "manual"
+    },
+    "THEME" : {
+      "extractionState" : "manual"
+    },
+    "TODO" : {
+      "extractionState" : "manual"
+    },
+    "TOKENS" : {
+      "extractionState" : "manual"
+    },
+    "TREND" : {
+      "extractionState" : "manual"
+    },
+    "TRY AGAIN" : {
+      "extractionState" : "manual"
+    },
+    "Task" : {
+      "extractionState" : "manual"
+    },
+    "Task %lld, %@" : {
+      "extractionState" : "manual"
+    },
+    "Task %lld: %@" : {
+      "extractionState" : "manual"
+    },
+    "Tasks.md, Rules.md and Logs/ live here (any folder; an Obsidian vault works)" : {
+      "extractionState" : "manual"
+    },
+    "Team %lld" : {
+      "extractionState" : "manual"
+    },
+    "Team %lld, %@" : {
+      "extractionState" : "manual"
+    },
+    "Team name" : {
+      "extractionState" : "manual"
+    },
+    "Terminals" : {
+      "extractionState" : "manual"
+    },
+    "Terminals raise any text below 7:1 to 7:1 when drawing, so hues stay readable." : {
+      "extractionState" : "manual"
+    },
+    "Text" : {
+      "extractionState" : "manual"
+    },
+    "The manager is mid-turn" : {
+      "extractionState" : "manual"
+    },
+    "The projects folder does not exist: %@" : {
+      "extractionState" : "manual"
+    },
+    "The projects folder must be a full path (/… or ~/…)." : {
+      "extractionState" : "manual"
+    },
+    "The workspace folder must be a full path (/… or ~/…)." : {
+      "extractionState" : "manual"
+    },
+    "Their state is kept in %@. " : {
+      "extractionState" : "manual"
+    },
+    "This account is billed per token (API key or cloud provider): SPEND is real money" : {
+      "extractionState" : "manual"
+    },
+    "This task waits on %@, not you. RESUME asks the manager to re-check it." : {
+      "extractionState" : "manual"
+    },
+    "Toggle AFK" : {
+      "extractionState" : "manual"
+    },
+    "Toggle Remote" : {
+      "extractionState" : "manual"
+    },
+    "Trust folders automatically (answers Claude Code's \"trust this folder?\" for the manager and every team; off: you answer it in the tile)" : {
+      "extractionState" : "manual"
+    },
+    "Typed into the manager; it reads it when its current turn ends" : {
+      "extractionState" : "manual"
+    },
+    "UPDATE" : {
+      "extractionState" : "manual"
+    },
+    "UPDATE CHECK FAILED" : {
+      "extractionState" : "manual"
+    },
+    "UPDATE FAILED" : {
+      "extractionState" : "manual"
+    },
+    "UPDATE TO  %@" : {
+      "extractionState" : "manual"
+    },
+    "UPDATE pulls and builds in the background; keep working. When the build is ready, the top bar shows RELAUNCH TO the new version. Nothing is replaced until you confirm, and your sessions resume after the relaunch." : {
+      "extractionState" : "manual"
+    },
+    "UPDATING…" : {
+      "extractionState" : "manual"
+    },
+    "Updates need the source: clone the claude-boss repo and install from it (see its README)." : {
+      "extractionState" : "manual"
+    },
+    "Update…" : {
+      "extractionState" : "manual"
+    },
+    "WAIT" : {
+      "extractionState" : "manual"
+    },
+    "WAITING ON: %@" : {
+      "extractionState" : "manual"
+    },
+    "WEEKLY LIMIT" : {
+      "extractionState" : "manual"
+    },
+    "WELCOME TO CLAUDE BOSS" : {
+      "extractionState" : "manual"
+    },
+    "WHAT'S NEW" : {
+      "extractionState" : "manual"
+    },
+    "WORK MATRIX" : {
+      "extractionState" : "manual"
+    },
+    "WORKSPACE FOLDER" : {
+      "extractionState" : "manual"
+    },
+    "Waiting for the manager to act on it (up to 2 min)" : {
+      "extractionState" : "manual"
+    },
+    "Warning" : {
+      "extractionState" : "manual"
+    },
+    "YES" : {
+      "extractionState" : "manual"
+    },
+    "YOUR NAME" : {
+      "extractionState" : "manual"
+    },
+    "YOUR STANDING RULES (OPTIONAL)" : {
+      "extractionState" : "manual"
+    },
+    "Your answer to %@" : {
+      "extractionState" : "manual"
+    },
+    "Your name, folders, folder trust, GCLOUD and APPROVE ALL time limit" : {
+      "extractionState" : "manual"
+    },
+    "[image: %@]" : {
+      "extractionState" : "manual"
+    },
+    "a newer build is installed in %@" : {
+      "extractionState" : "manual"
+    },
+    "a tile's APPROVE ALL switches itself off after this long (1–1440)" : {
+      "extractionState" : "manual"
+    },
+    "adds the starter tasks missing from your task list; existing lines stay as they are" : {
+      "extractionState" : "manual"
+    },
+    "all" : {
+      "extractionState" : "manual"
+    },
+    "answer in the terminal, or ask the manager" : {
+      "extractionState" : "manual"
+    },
+    "approve all" : {
+      "extractionState" : "manual"
+    },
+    "brainwave…" : {
+      "extractionState" : "manual"
+    },
+    "browser…" : {
+      "extractionState" : "manual"
+    },
+    "can't list (permission?)" : {
+      "extractionState" : "manual"
+    },
+    "can't read (permission?). Click still opens it in its own app" : {
+      "extractionState" : "manual"
+    },
+    "cannot read %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "cannot read the team log" : {
+      "extractionState" : "manual"
+    },
+    "cannot read this file" : {
+      "extractionState" : "manual"
+    },
+    "changed on disk since you opened it. Copy your edits, CANCEL and reopen." : {
+      "extractionState" : "manual"
+    },
+    "check its terminal; settings may block hooks (disableAllHooks, allowManagedHooksOnly)" : {
+      "extractionState" : "manual"
+    },
+    "checking servers… (takes a few seconds)" : {
+      "extractionState" : "manual"
+    },
+    "checking…" : {
+      "extractionState" : "manual"
+    },
+    "claude mcp list failed: %@" : {
+      "extractionState" : "manual"
+    },
+    "coffee break…" : {
+      "extractionState" : "manual"
+    },
+    "collapsed" : {
+      "extractionState" : "manual"
+    },
+    "copy link" : {
+      "extractionState" : "manual"
+    },
+    "credentials expired" : {
+      "extractionState" : "manual"
+    },
+    "credentials valid" : {
+      "extractionState" : "manual"
+    },
+    "dismiss" : {
+      "extractionState" : "manual"
+    },
+    "documents waiting for your review" : {
+      "extractionState" : "manual"
+    },
+    "expanded" : {
+      "extractionState" : "manual"
+    },
+    "folder · %@ · %@" : {
+      "extractionState" : "manual"
+    },
+    "gcloud auth" : {
+      "extractionState" : "manual"
+    },
+    "gone fishing…" : {
+      "extractionState" : "manual"
+    },
+    "grilling…" : {
+      "extractionState" : "manual"
+    },
+    "head banging…" : {
+      "extractionState" : "manual"
+    },
+    "last active %@" : {
+      "extractionState" : "manual"
+    },
+    "log changed on disk; list reloaded, try again" : {
+      "extractionState" : "manual"
+    },
+    "manager not running — press START" : {
+      "extractionState" : "manual"
+    },
+    "may be open elsewhere, last active %@" : {
+      "extractionState" : "manual"
+    },
+    "missing" : {
+      "extractionState" : "manual"
+    },
+    "napping…" : {
+      "extractionState" : "manual"
+    },
+    "needs you" : {
+      "extractionState" : "manual"
+    },
+    "no data yet" : {
+      "extractionState" : "manual"
+    },
+    "no match" : {
+      "extractionState" : "manual"
+    },
+    "no output from claude mcp list" : {
+      "extractionState" : "manual"
+    },
+    "no sessions found" : {
+      "extractionState" : "manual"
+    },
+    "not found anywhere in the vault" : {
+      "extractionState" : "manual"
+    },
+    "not opened: executable. Click to reveal in Finder" : {
+      "extractionState" : "manual"
+    },
+    "not opened: outside your home folder (%@)" : {
+      "extractionState" : "manual"
+    },
+    "not sent: neither the team nor the manager is running" : {
+      "extractionState" : "manual"
+    },
+    "not shown" : {
+      "extractionState" : "manual"
+    },
+    "notesRoot must be a full path." : {
+      "extractionState" : "manual"
+    },
+    "off" : {
+      "extractionState" : "manual"
+    },
+    "on" : {
+      "extractionState" : "manual"
+    },
+    "open" : {
+      "extractionState" : "manual"
+    },
+    "open team log" : {
+      "extractionState" : "manual"
+    },
+    "origin check off: %@" : {
+      "extractionState" : "manual"
+    },
+    "peekaboo…" : {
+      "extractionState" : "manual"
+    },
+    "question waiting" : {
+      "extractionState" : "manual"
+    },
+    "read-only" : {
+      "extractionState" : "manual"
+    },
+    "reading transcripts…" : {
+      "extractionState" : "manual"
+    },
+    "resets in" : {
+      "extractionState" : "manual"
+    },
+    "reviewed" : {
+      "extractionState" : "manual"
+    },
+    "save failed: %@" : {
+      "extractionState" : "manual"
+    },
+    "search title or folder" : {
+      "extractionState" : "manual"
+    },
+    "sent to %@" : {
+      "extractionState" : "manual"
+    },
+    "session %@" : {
+      "extractionState" : "manual"
+    },
+    "skydiving…" : {
+      "extractionState" : "manual"
+    },
+    "spend trend, %lld days, about %@ estimated" : {
+      "extractionState" : "manual"
+    },
+    "strolling…" : {
+      "extractionState" : "manual"
+    },
+    "sunbathing…" : {
+      "extractionState" : "manual"
+    },
+    "switching" : {
+      "extractionState" : "manual"
+    },
+    "task %lld" : {
+      "extractionState" : "manual"
+    },
+    "task: %@" : {
+      "extractionState" : "manual"
+    },
+    "team %@" : {
+      "extractionState" : "manual"
+    },
+    "team-name" : {
+      "extractionState" : "manual"
+    },
+    "text on it " : {
+      "extractionState" : "manual"
+    },
+    "the manager runs here and looks here for projects" : {
+      "extractionState" : "manual"
+    },
+    "the team" : {
+      "extractionState" : "manual"
+    },
+    "today" : {
+      "extractionState" : "manual"
+    },
+    "type a task for the team first" : {
+      "extractionState" : "manual"
+    },
+    "typing…" : {
+      "extractionState" : "manual"
+    },
+    "unicorning…" : {
+      "extractionState" : "manual"
+    },
+    "unknown" : {
+      "extractionState" : "manual"
+    },
+    "unreadable lines in Tasks.md: %@" : {
+      "extractionState" : "manual"
+    },
+    "up to date" : {
+      "extractionState" : "manual"
+    },
+    "up to date (checked %@)" : {
+      "extractionState" : "manual"
+    },
+    "update check failed: %@" : {
+      "extractionState" : "manual"
+    },
+    "update check failed: no VERSION on %@" : {
+      "extractionState" : "manual"
+    },
+    "usage by %@" : {
+      "extractionState" : "manual"
+    },
+    "v%@ is on origin" : {
+      "extractionState" : "manual"
+    },
+    "v%@ · %@ (already installed)" : {
+      "extractionState" : "manual"
+    },
+    "waiting" : {
+      "extractionState" : "manual"
+    },
+    "waiting for data" : {
+      "extractionState" : "manual"
+    },
+    "waiting on %@" : {
+      "extractionState" : "manual"
+    },
+    "waiting on %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "waiting on: unknown - ask mgr" : {
+      "extractionState" : "manual"
+    },
+    "weekly reset %@" : {
+      "extractionState" : "manual"
+    },
+    "what should this team do now?" : {
+      "extractionState" : "manual"
+    },
+    "what the manager and teams call you" : {
+      "extractionState" : "manual"
+    },
+    "your answer" : {
+      "extractionState" : "manual"
+    },
+    "| 5h reset · shaded: 5h windows (recorded only)" : {
+      "extractionState" : "manual"
+    },
+    "| weekly reset" : {
+      "extractionState" : "manual"
+    },
+    "· PREVIEWING LIVE" : {
+      "extractionState" : "manual"
+    },
+    "≈ %@ est." : {
+      "extractionState" : "manual"
+    },
+    "⌘↩ sends" : {
+      "extractionState" : "manual"
+    },
+    "▾ NOTE" : {
+      "extractionState" : "manual"
+    },
+    "◂ REVIEW" : {
+      "extractionState" : "manual"
+    },
+    "MONO FONT" : {
+      "extractionState" : "manual"
+    },
+    "READING FONT" : {
+      "extractionState" : "manual"
+    },
+    "Off (mono)" : {
+      "extractionState" : "manual"
+    },
+    "questions, answers and documents" : {
+      "extractionState" : "manual"
+    }
+  },
+  "version" : "1.0"
+}
