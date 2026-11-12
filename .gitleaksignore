@@ -1,3 +1,3 @@
 # Fake test fixtures in send.py test() (canonical AKIA example, dummy api_key), not real secrets. Approved by Peter 2026-11-04.
-fdce3046d687239cf9839d6e019bcc1b138fe256:starter/skills/slack-send-file/send.py:generic-api-key:221
-fdce3046d687239cf9839d6e019bcc1b138fe256:starter/skills/slack-send-file/send.py:aws-access-token:214
+fe5cf99e11ae3defcc933ce6201062335237387f:starter/skills/slack-send-file/send.py:generic-api-key:221
+fe5cf99e11ae3defcc933ce6201062335237387f:starter/skills/slack-send-file/send.py:aws-access-token:214
