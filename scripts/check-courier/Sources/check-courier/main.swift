@@ -3,7 +3,7 @@ import SwiftTerm
 import BossCore
 
 // Real claude in a headless terminal, driven by the app's Courier. Args: <workdir> <log> idle|busy
-// "Peter" types a draft, an app note goes out, he types more mid-delivery, then submits.
+// "the user" types a draft, an app note goes out, they types more mid-delivery, then submits.
 // PASS: claude got exactly [note, "hello world"] as separate prompts (after the busy turn's own).
 let a = CommandLine.arguments, dir = a[1], log = a[2], busy = a[3] == "busy"
 try? "".write(toFile: log, atomically: true, encoding: .utf8)
@@ -28,19 +28,19 @@ term.process.startProcess(executable: claude, args: ["--name", "check-courier", 
     for _ in 0..<Int(secs * 10) { if ok() { return true }; await sleep(0.1) }; return ok()
 }
 nonisolated(unsafe) let c = Courier(write: raw, screen: { promptBox(rows: rows()) }, ready: { true })
-@MainActor func peter(_ s: String) { for ch in s { let b = Array(String(ch).utf8); if c.key(b) { raw(b) } } }
+@MainActor func userTypes(_ s: String) { for ch in s { let b = Array(String(ch).utf8); if c.key(b) { raw(b) } } }
 @MainActor func logged() -> [String] { ((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
 
 await sleep(5)
 if rows().joined().replacingOccurrences(of: "\0", with: " ").contains("trust this folder") { raw(Array("\u{1b}[B".utf8)); await sleep(0.4); raw([13]); await sleep(4) }
 print("box at start:", promptBox(rows: rows()))
 if busy {
-    peter("Write a 600 word essay about trees."); await sleep(0.4); raw([13]); c.promptSubmitted(); await sleep(3)
+    userTypes("Write a 600 word essay about trees."); await sleep(0.4); raw([13]); c.promptSubmitted(); await sleep(3)
 }
-peter("hello wor")
+userTypes("hello wor")
 _ = await wait(3) { promptBox(rows: rows()) == .draft }
 c.send("[BOSS] NOTE reply with just OK")
-peter("ld")
+userTypes("ld")
 _ = await wait(15) { !c.isBusy }
 let restored = await wait(5) { rows().contains { $0.contains("❯") && $0.contains("hello world") } }
 print("draft restored with keys:", restored, "held:", c.heldSince != nil)

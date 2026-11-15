@@ -64,17 +64,17 @@ private final class Screen: @unchecked Sendable {
     func toPty(_ b: [UInt8]) { _ = b.withUnsafeBufferPointer { write(master, $0.baseAddress, $0.count) } }
     func wait(_ ok: () -> Bool) async { for _ in 0..<200 where !ok() { try? await Task.sleep(for: .milliseconds(20)) } }
     let c = Courier(tick: 0.3, write: toPty, screen: { promptBox(rows: screen.rows) }, ready: { true })
-    func peter(_ s: String) { for ch in s { let b = Array(String(ch).utf8); if c.key(b) { toPty(b) } } }
+    func userTypes(_ s: String) { for ch in s { let b = Array(String(ch).utf8); if c.key(b) { toPty(b) } } }
 
     await wait { promptBox(rows: screen.rows) == .empty }
-    peter("hello wor")
+    userTypes("hello wor")
     await wait { screen.rows.contains("❯ hello wor") }
     c.send("[BOSS] RUN RESULT f0752c85: exit 0")
-    peter("ld")   // Peter keeps typing while the note goes out
+    userTypes("ld")   // Sam keeps typing while the note goes out
     await wait { !c.isBusy }
     await wait { screen.rows.contains("❯ hello world") }
     #expect(screen.rows.contains("❯ hello world"))
-    toPty([0x0d])   // Peter sends his finished draft
+    toPty([0x0d])   // Sam sends his finished draft
     await wait { ((try? String(contentsOf: log, encoding: .utf8)) ?? "").contains("hello world") }
     let lines = try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init)
     #expect(lines == ["\"[BOSS] RUN RESULT f0752c85: exit 0\"", "\"hello world\""])

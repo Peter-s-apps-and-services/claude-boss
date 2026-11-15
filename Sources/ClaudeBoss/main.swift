@@ -39,7 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A background test instance is an accessory app: no Dock icon, no bounce.
         NSApp.setActivationPolicy(launchInBackground ? .accessory : .regular)
         if launchInBackground {
-            // Test instance (scripts/test-instance.sh): never take focus or cover Peter's front app.
+            // Test instance (scripts/test-instance.sh): never take focus or cover the user's front app.
             // One level below normal, so no window (sheets ride on their parent) can rise above his;
             // re-applied on every update, since SwiftUI creates windows after launch.
             // ponytail: walks NSApp.windows per event-loop update; test instances only.

@@ -14,14 +14,16 @@ public enum BossCLI {
       boss peek <team>     (print what the team's terminal shows right now)
       boss ask-run --cmd "<command>" --why "<one line>" [--interactive]
                            (popup asks the user to run it; the result is typed back to you as [BOSS] RUN RESULT)
-      boss ask --question "<self-contained question>" [--options "a|b|c"] [--task <n>] [--team <name>]
+      boss ask --question "<self-contained question>" [--options "a|b|c"] [--task <id or n>] [--team <name>]
                            (pins it in the user's Q&A tab; the reply comes as [BOSS] ANSWER Q<id>.
                             An option can carry a one or two sentence explanation shown under it:
                             --options "Ship now::tests pass, release today|Wait::hold until QA signs off")
       boss ask --done <id> (clears a question that no longer needs an answer)
+      boss ask --list      (JSON: the open pinned questions: id, question, options, task, taskID, team)
       boss ask --from-queue <n>
                            (email watch: the app pins line n of queue.jsonl; never copy email text into a command)
-      boss answer --question "<what the user asked>" --text "<markdown answer>" [--task <n>]
+      boss ask --later <n>  (email watch: pin line n again after a Later answer)
+      boss answer --question "<what the user asked>" --text "<markdown answer>" [--task <id or n>]
                            (saves a factual answer in the user's Q&A tab until they dismiss it; the same question replaces it)
       boss answer --list   (JSON: the saved answers)
       boss answer --done <id> (retires a saved answer that is wrong or stale)
@@ -30,12 +32,41 @@ public enum BossCLI {
                            (copies a bundled skill into the skills folder; never overwrites one the user owns or edited)
       boss starter add-tasks [--all]
                            (appends the missing starter tasks to Tasks.md; --all adds the ones this edition skips)
+      boss task <id> [--status todo|running|waiting|done|cancelled] [--title "<t>"] [--team <name>] [--dir <abs dir>]
+                [--waiting "<who> - <what>"] [--note "<text>"] [--add-note "<text>"]
+                           (edits that Tasks.md line; "" clears team, dir, waiting or note; leaving waiting clears --waiting;
+                            a value with "|", a line break or a ^t.... token is refused. Prints the new line)
+      boss task add --title "<t>" [same flags] [--top]
+                           (adds a line after the last task, or first with --top; prints it with its new ^id)
       boss idle-watch      (runs until stopped: prints "IDLE>2m: <team>" once per idle stretch; use it as a Monitor)
+      boss plan-check <team | log path>
+                           (release gate: OK when the review items in the team's last ## Plan are all [x],
+                            else REFUSE and the open ones; exit 0 / 1, 2 if unreadable. <team> = its tile name. Any session)
     """
+
+    /// Reads a log file only, so teams run it too (no manager token). A name resolves in BOSS_LOGS.
+    static func planCheckCommand(_ args: [String], env: [String: String]) -> Int32 {
+        guard args.count == 1, let arg = args.first, !arg.isEmpty else { fputs(usage + "\n", stderr); return 2 }
+        let path: String
+        if arg.contains("/") { path = arg }
+        // Logs carry the tile prefix (home-, test-): without BOSS_TEAM_PREFIX a name could read another team's log.
+        else if let logs = env["BOSS_LOGS"], !logs.isEmpty, let prefix = env["BOSS_TEAM_PREFIX"], !arg.hasPrefix(".") {
+            path = logs + "/" + prefixedTeamName(arg, prefix: prefix) + ".md"
+        } else if env["BOSS_LOGS"] != nil && env["BOSS_TEAM_PREFIX"] == nil {
+            fputs("boss: BOSS_TEAM_PREFIX is not set: this session started before the app set it; restart the tile or pass the log path\n", stderr); return 2
+        } else { fputs("boss: plan-check needs the log path (BOSS_LOGS is not set or the name is invalid)\n", stderr); return 2 }
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+            print("REFUSE: cannot read \(path)"); return 2
+        }
+        let r = planCheck(text, path: path)
+        print(r.message)
+        return r.ok ? 0 : 1
+    }
 
     /// `env` is the caller's environment (BOSS_PORT, BOSS_TOKEN, BOSS_SESSION); tests pass their own.
     /// The app also checks that this process runs under the manager session (Q16).
     public static func run(_ args: [String], env: [String: String] = ProcessInfo.processInfo.environment) -> Int32 {
+        if args.first == "plan-check" { return planCheckCommand(Array(args.dropFirst()), env: env) }
         guard let port = env["BOSS_PORT"], let secret = env["BOSS_TOKEN"], let session = env["BOSS_SESSION"] else {
             fputs("boss: only the Claude Boss manager session can run this (BOSS_TOKEN/BOSS_SESSION missing)\n", stderr)
             return 2
@@ -57,6 +88,7 @@ public enum BossCLI {
             guard let body = askRunBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
             return call("POST", "/api/ask-run", body, port: port, token: token)
         case "ask":
+            if args.dropFirst() == ["--list"] { return call("GET", "/api/asks", nil, port: port, token: token) }
             guard let body = askBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
             return call("POST", "/api/ask", body, port: port, token: token)
         case "answer":
@@ -77,6 +109,9 @@ public enum BossCLI {
                 return call("POST", "/api/starter/tasks", try! JSONEncoder().encode(["all": all]), port: port, token: token)
             default: fputs(usage + "\n", stderr); return 2
             }
+        case "task":
+            guard let body = taskBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
+            return call("POST", "/api/task", body, port: port, token: token)
         case "idle-watch":
             guard args.count == 1 else { fputs(usage + "\n", stderr); return 2 }
             var w = IdleWatch()
@@ -134,7 +169,7 @@ public enum BossCLI {
         return try? JSONEncoder().encode(AskRunRequest(cmd: cmd, why: why, interactive: interactive))
     }
 
-    /// `--question <q> [--options "a|b"] [--task <n>] [--team <name>]`, or `--done <id>` / `--from-queue <n>` alone.
+    /// `--question <q> [--options "a|b"] [--task <id or n>] [--team <name>]`, or `--done <id>` / `--from-queue <n>` alone.
     static func askBody(_ args: [String]) -> Data? {
         var r = AskRequest()
         var i = 0
@@ -143,21 +178,22 @@ public enum BossCLI {
             switch args[i] {
             case "--question": r.question = v
             case "--options": r.options = parseAskOptions(v)
-            case "--task": guard let n = Int(v) else { fputs("boss: --task needs a number\n", stderr); return nil }; r.task = n
+            case "--task": if let n = Int(v) { r.task = n } else { r.taskID = v.hasPrefix("^") ? String(v.dropFirst()) : v }
             case "--team": r.team = v
             case "--done": r.done = v
             case "--from-queue": guard let n = Int(v) else { fputs("boss: --from-queue needs a line number\n", stderr); return nil }; r.fromQueue = n
+            case "--later": guard let n = Int(v) else { fputs("boss: --later needs a line number\n", stderr); return nil }; r.fromQueue = n; r.again = true
             default: fputs("boss: bad argument '\(args[i])'\n", stderr); return nil
             }
             i += 2
         }
         guard i == args.count else { fputs("boss: '\(args[i])' needs a value\n", stderr); return nil }
         guard [r.done != nil, r.question != nil, r.fromQueue != nil].filter({ $0 }).count == 1 else { return nil }   // exactly one
-        guard r.question != nil || (r.options == nil && r.task == nil && r.team == nil) else { fputs("boss: --done and --from-queue take only a value\n", stderr); return nil }
+        guard r.question != nil || (r.options == nil && r.task == nil && r.taskID == nil && r.team == nil) else { fputs("boss: --done, --from-queue and --later take only a value\n", stderr); return nil }
         return try? JSONEncoder().encode(r)
     }
 
-    /// `--question <q> --text <markdown> [--task <n>]`, or `--done <id>` alone.
+    /// `--question <q> --text <markdown> [--task <id or n>]`, or `--done <id>` alone.
     static func answerBody(_ args: [String]) -> Data? {
         var r = AnswerRequest()
         var i = 0
@@ -166,7 +202,7 @@ public enum BossCLI {
             switch args[i] {
             case "--question": r.question = v
             case "--text": r.text = v
-            case "--task": guard let n = Int(v) else { fputs("boss: --task needs a number\n", stderr); return nil }; r.task = n
+            case "--task": if let n = Int(v) { r.task = n } else { r.taskID = v.hasPrefix("^") ? String(v.dropFirst()) : v }
             case "--done": r.done = v
             default: fputs("boss: bad argument '\(args[i])'\n", stderr); return nil
             }
@@ -174,11 +210,36 @@ public enum BossCLI {
         }
         guard i == args.count else { fputs("boss: '\(args[i])' needs a value\n", stderr); return nil }
         if r.done != nil {
-            guard r.question == nil, r.text == nil, r.task == nil else { fputs("boss: --done takes only an id\n", stderr); return nil }
+            guard r.question == nil, r.text == nil, r.task == nil, r.taskID == nil else { fputs("boss: --done takes only an id\n", stderr); return nil }
         } else {
             guard r.question != nil, r.text != nil else { return nil }
         }
         return try? JSONEncoder().encode(r)
+    }
+
+    /// `<id> [--field value]...` or `add --title <t> [--field value]... [--top]`; the app checks the values.
+    static func taskBody(_ args: [String]) -> Data? {
+        guard let first = args.first, !first.hasPrefix("--") else { return nil }
+        var e = TaskEdit()
+        if first != "add" { e.ref = first }
+        var i = 1
+        while i < args.count {
+            if args[i] == "--top", e.ref == nil { e.top = true; i += 1; continue }
+            guard i + 1 < args.count else { fputs("boss: '\(args[i])' needs a value\n", stderr); return nil }
+            let v = args[i + 1]
+            switch args[i] {
+            case "--status": e.status = v
+            case "--title": e.title = v
+            case "--team": e.team = v
+            case "--dir": e.dir = v
+            case "--waiting": e.waiting = v
+            case "--note": e.note = v
+            case "--add-note": e.addNote = v
+            default: fputs("boss: bad argument '\(args[i])'\n", stderr); return nil
+            }
+            i += 2
+        }
+        return try? JSONEncoder().encode(e)
     }
 
     /// `<id> --name <team> [--task <t>] [--force]`; the app validates the values.

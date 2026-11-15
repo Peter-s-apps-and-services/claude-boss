@@ -143,7 +143,7 @@ struct ServerTests {
         #expect(try await post(#"{"session_id":"a","hook_event_name":"SessionEnd"}"#) == .exited)
     }
 
-    /// The client hangs up while the app holds the reply (Peter answered in the terminal): onGone fires.
+    /// The client hangs up while the app holds the reply (Sam answered in the terminal): onGone fires.
     @Test func clientHangupFiresOnGone() async throws {
         let (server, port, calls) = try await serve(answer: false)
         _ = server
@@ -195,6 +195,8 @@ struct CLIServerTests {
             (["ask", "--question", "q?", "--options", "a|b"], "POST", "/api/ask", ["question": "q?", "options": ["a", "b"]], 0),
             (["ask", "--done", "3"], "POST", "/api/ask", ["done": "3"], 0),
             (["ask", "--from-queue", "2"], "POST", "/api/ask", ["fromQueue": 2], 0),
+            (["ask", "--later", "2"], "POST", "/api/ask", ["fromQueue": 2, "again": true], 0),
+            (["ask", "--list"], "GET", "/api/asks", [:], 0),
         ]
         for (args, method, path, want, exit) in cases {
             #expect(await run(args) == exit, "\(args)")

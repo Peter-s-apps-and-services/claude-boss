@@ -1,0 +1,4 @@
+#!/bin/zsh
+# Drive action on the test instance in $S: `S=<scratch> scripts/act shot path=/abs/out.png` (see test-drive.swift).
+# A script, not `D="swift ... act $S"; $D ...`: zsh does not word-split $D.
+exec swift "${0:A:h}/test-drive.swift" act "${S:?set S to the scratch dir given to test-instance.sh}" "$@"

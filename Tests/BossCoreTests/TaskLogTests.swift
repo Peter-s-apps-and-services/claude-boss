@@ -7,16 +7,16 @@ private func task(_ team: String?) -> TaskItem {
 }
 
 @Test func taskLogPathUsesTeamNameAndTestPrefix() {
-    #expect(taskLogPath(team: "boss-ui", BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")) == "/v/AI/Claude Boss/Logs/boss-ui.md")
-    let test = BossPaths(vault: "/s", user: "Peter", projectsDir: "/p", isTest: true)
+    #expect(taskLogPath(team: "boss-ui", BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")) == "/v/AI/Claude Boss/Logs/boss-ui.md")
+    let test = BossPaths(vault: "/s", user: "Sam", projectsDir: "/p", isTest: true)
     #expect(taskLogPath(team: "ui", test) == "/s/AI/Claude Boss/Logs/test-ui.md")
     #expect(taskLogPath(team: "test-ui", test) == "/s/AI/Claude Boss/Logs/test-ui.md")
     // Spaces and dots inside a name are legal file names, not escapes.
-    #expect(taskLogPath(team: "my team v1.2", BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")) == "/v/AI/Claude Boss/Logs/my team v1.2.md")
+    #expect(taskLogPath(team: "my team v1.2", BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")) == "/v/AI/Claude Boss/Logs/my team v1.2.md")
 }
 
 @Test func taskLogPathRefusesNamesThatLeaveLogs() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     #expect(taskLogPath(team: nil, p) == nil)
     #expect(taskLogPath(team: "", p) == nil)
     #expect(taskLogPath(team: "../Rules", p) == nil)
@@ -28,7 +28,7 @@ private func task(_ team: String?) -> TaskItem {
 @Test func loadTaskLogCoversEveryOutcome() throws {
     let vault = FileManager.default.temporaryDirectory.appendingPathComponent("tasklog-\(UUID().uuidString)").path
     defer { try? FileManager.default.removeItem(atPath: vault) }
-    let p = BossPaths(vault: vault, user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: vault, user: "Sam", projectsDir: "/p")
     try FileManager.default.createDirectory(atPath: p.logs, withIntermediateDirectories: true)
     try "## 2026-11-01\n- done".write(toFile: p.logs + "/alpha.md", atomically: true, encoding: .utf8)
 
@@ -70,18 +70,18 @@ private func task(_ team: String?) -> TaskItem {
 }
 
 @Test func teamPromptAsksForSessionNoteLink() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     #expect(teamPrompt(name: "t", task: "x", p).contains("Session note: [["))
     #expect(importBrief(name: "t", task: "x", p).contains("Session note: [["))
 }
 
 @Test func promptsRequireRepliesAndReviewCopies() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     let team = teamPrompt(name: "qa", task: "x", p)
     #expect(team.contains("starts with \"Reply required:\" always gets a reply"))
     #expect(team.contains("never end your turn silently"))
     #expect(team.contains("~/Downloads/claude-review/qa/"))
-    var test = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p", isTest: true)
+    var test = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p", isTest: true)
     test.reviewHome = "/Users/x/scratch/home"
     let testTeam = teamPrompt(name: "qa", task: "x", test)
     #expect(testTeam.contains("/Users/x/scratch/home/Downloads/claude-review/qa/"))
@@ -93,11 +93,11 @@ private func task(_ team: String?) -> TaskItem {
 @Test func parseQuestionTakesLatestBlockAndOptions() {
     let log = """
     ## 2026-11-01
-    ## Question for Peter
+    ## Question for Sam
     old question
     ## 2026-11-02
     Done: stuff
-    ## question for peter
+    ## question for sam
     Which cmux sessions should I import?
 
     Context: **3** found.
@@ -108,23 +108,23 @@ private func task(_ team: String?) -> TaskItem {
     ## Next
     ignored
     """
-    let q = parseQuestion(log, user: "Peter")
+    let q = parseQuestion(log, user: "Sam")
     #expect(q?.options == ["All of them", "Only work ones"])
     #expect(q?.body == "Which cmux sessions should I import?\n\nContext: **3** found.\n- [x] not an option")
     // ### sub-headings stay inside the block; a block at the end of the file runs to EOF.
-    #expect(parseQuestion("## Question for Peter\nQ?\n### Detail\nmore", user: "Peter")?.body == "Q?\n### Detail\nmore")
-    #expect(parseQuestion("## Question for Peter\n\n## Next", user: "Peter") == nil)
-    #expect(parseQuestion("no block here", user: "Peter") == nil)
-    #expect(parseQuestion("## Question for Peter:\r\nQ?\r\n- [ ] yes\r\n## Next", user: "Peter") == Question(body: "Q?", options: ["yes"]))
-    #expect(parseQuestion("## Question for Peter\n- [ ] yes", user: "Peter") == Question(body: "", options: ["yes"]))
+    #expect(parseQuestion("## Question for Sam\nQ?\n### Detail\nmore", user: "Sam")?.body == "Q?\n### Detail\nmore")
+    #expect(parseQuestion("## Question for Sam\n\n## Next", user: "Sam") == nil)
+    #expect(parseQuestion("no block here", user: "Sam") == nil)
+    #expect(parseQuestion("## Question for Sam:\r\nQ?\r\n- [ ] yes\r\n## Next", user: "Sam") == Question(body: "Q?", options: ["yes"]))
+    #expect(parseQuestion("## Question for Sam\n- [ ] yes", user: "Sam") == Question(body: "", options: ["yes"]))
     // Task tags: one team, several [?] tasks, each sheet shows only its own section.
-    let multi = "## Question for Yoav (task 13)\nWho owns info@?\n## Question for Yoav - task 14\nLXP?\n## Question for Yoav\nold untagged"
-    #expect(parseQuestion(multi, user: "Yoav", task: 13, shared: true)?.body == "Who owns info@?")
-    #expect(parseQuestion(multi, user: "Yoav", task: 14, shared: true)?.body == "LXP?")
-    #expect(parseQuestion(multi, user: "Yoav", task: 15, shared: true) == nil)            // untagged + shared: waiting text only
-    #expect(parseQuestion(multi, user: "Yoav", task: 15, shared: false)?.body == "old untagged")
-    #expect(parseQuestion("## Question for Yoav #7:\nQ", user: "Yoav", task: 7, shared: true)?.body == "Q")
-    #expect(parseQuestion("## Question for Peterson\nQ", user: "Peter") == nil)
+    let multi = "## Question for Dana (task 13)\nWho owns info@?\n## Question for Dana - task 14\nLXP?\n## Question for Dana\nold untagged"
+    #expect(parseQuestion(multi, user: "Dana", task: 13, shared: true)?.body == "Who owns info@?")
+    #expect(parseQuestion(multi, user: "Dana", task: 14, shared: true)?.body == "LXP?")
+    #expect(parseQuestion(multi, user: "Dana", task: 15, shared: true) == nil)            // untagged + shared: waiting text only
+    #expect(parseQuestion(multi, user: "Dana", task: 15, shared: false)?.body == "old untagged")
+    #expect(parseQuestion("## Question for Dana #7:\nQ", user: "Dana", task: 7, shared: true)?.body == "Q")
+    #expect(parseQuestion("## Question for Samuel\nQ", user: "Sam") == nil)
 }
 
 @Test func rewriteInPlaceKeepsTheInodeAndAppendsLand() throws {

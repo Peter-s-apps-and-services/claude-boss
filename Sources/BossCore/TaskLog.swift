@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the task-log sheet shows for one task. Every outcome carries a message
-/// for Peter: a click must never end in an empty sheet.
+/// for the user: a click must never end in an empty sheet.
 public enum TaskLog: Equatable, Sendable {
     case noTeam
     case badTeam(String)
@@ -11,7 +11,7 @@ public enum TaskLog: Equatable, Sendable {
 }
 
 /// The vault log file for a task's team, or nil when the team field cannot name one.
-/// The team field is free text Peter (or the manager) typed, so anything that could
+/// The team field is free text the user (or the manager) typed, so anything that could
 /// leave the Logs folder (`/`, a leading `.`) is refused rather than resolved.
 public func taskLogPath(team: String?, _ p: BossPaths) -> String? {
     precondition(p.logs.hasPrefix("/"))
@@ -100,30 +100,30 @@ public struct Question: Equatable, Sendable {
 
 /// The LAST `## Question for <user>` section (heading match ignores case), up to the next
 /// `#` or `##` heading. Nil when there is no such section or it is empty.
-/// With `task`: only a section tagged with that task ("## Question for Peter (task 13)"), or,
+/// With `task`: only a section tagged with that task ("## Question for <user> (task 13)"), or,
 /// when `shared` is false (the team has no other [?] task), the last untagged one. A team with
 /// several waiting tasks must not show one task's questions on another's sheet.
-public func parseQuestion(_ log: String, user: String, task: Int? = nil, shared: Bool = false) -> Question? {
+public func parseQuestion(_ log: String, user: String, task: Int? = nil, key: String? = nil, shared: Bool = false) -> Question? {
     // CRLF logs: split on any newline, so no line keeps a trailing \r.
     let lines = log.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
     let heading = "## question for \(user.lowercased())"
-    // nil: not a question heading; .some(nil): untagged; .some(n): tagged with task n.
-    let tag = { (l: String) -> Int?? in
+    // nil: not a question heading; .some(nil): untagged; .some(t): tagged with task t (ID or legacy number).
+    let tag = { (l: String) -> String?? in
         var t = l.trimmingCharacters(in: .whitespaces).lowercased()
-        if t.hasSuffix(":") { t.removeLast() }   // models often write "## Question for Peter:"
+        if t.hasSuffix(":") { t.removeLast() }   // models often write "## Question for <user>:"
         guard t.hasPrefix(heading) else { return nil }
         let rest = t.dropFirst(heading.count)
         if rest.isEmpty { return .some(nil) }
-        if rest.first!.isLetter || rest.first!.isNumber { return nil }   // "## Question for Peterson"
-        guard let m = rest.firstMatch(of: /(?:task\s*#?|#)(\d+)/) else { return .some(nil) }
-        return .some(Int(m.1))
+        if rest.first!.isLetter || rest.first!.isNumber { return nil }   // "## Question for Samuel"
+        guard let m = rest.firstMatch(of: /(?:task\s*#?|#)\^?(t[0-9a-z]{4}|\d+)/) else { return .some(nil) }
+        return .some(String(m.1))
     }
-    // ponytail: tags are task numbers, which shift when Tasks.md is reordered; match the tag against
-    // the waiting text or title if stale tags start showing the wrong section.
+    // ID tags are permanent; legacy number tags shift when Tasks.md is reordered, so they come second.
     let tags = lines.map(tag)
-    let start: Int? = switch task {
-    case nil: tags.lastIndex { $0 != nil }
-    case let n?: tags.lastIndex { $0 == .some(n) } ?? (shared ? nil : tags.lastIndex { $0 == .some(nil) })
+    let start: Int? = if task == nil && key == nil { tags.lastIndex { $0 != nil } } else {
+        key.flatMap { k in tags.lastIndex { $0 == .some(k) } }
+            ?? task.flatMap { n in tags.lastIndex { $0 == .some(String(n)) } }
+            ?? (shared ? nil : tags.lastIndex { $0 == .some(nil) })
     }
     guard let start else { return nil }
     var body: [String] = []

@@ -19,12 +19,12 @@ struct AnswerSheet: View {
         let headline = ask?.question ?? waiting?.what ?? ""
         let body = ask == nil ? catalog.question?.body ?? "" : ""
         let options = ask?.options ?? catalog.question?.options ?? []
-        let title: LocalizedStringKey = ask.map { "Q\($0.id) · QUESTION FOR YOU" } ?? "TASK \(task?.number ?? 0) · ANSWER"
+        let title: LocalizedStringKey = ask.map { "Q\($0.id) · QUESTION FOR YOU" } ?? "TASK \(task?.ref ?? "?") · ANSWER"
         VStack(alignment: .leading, spacing: 0) {
             Header(title: title, trailing: task?.team ?? "")
             VStack(alignment: .leading, spacing: 10) {
                 if let t = task {
-                    (ask == nil ? Text(verbatim: t.title) : Text("Task \(t.number): \(t.title)")).font(Theme.mono(13, .bold))
+                    (ask == nil ? Text(verbatim: t.title) : Text("Task \(t.ref): \(t.title)")).font(Theme.mono(13, .bold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text("WAITING ON: \(who.uppercased())").font(Theme.mono(11, .heavy))

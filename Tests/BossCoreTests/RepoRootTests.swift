@@ -34,7 +34,7 @@ private func scratch() throws -> String {
     try FileManager.default.createDirectory(atPath: s + "/repo-m3/sub", withIntermediateDirectories: true)
     #expect(repoRoot(s + "/repo-m3/sub") == s + "/repo")               // a linked worktree does
     #expect(repoRoot(s + "/repo-m3") == s + "/repo")
-    #expect(repoRoot(s + "/other/repo-pr-1") == s + "/repo")   // any folder, like v3/cockpit-pr-1
+    #expect(repoRoot(s + "/other/repo-pr-1") == s + "/repo")   // any folder, like web/webapp-pr-1
 }
 
 @Test func nonGitAndRelativeDirsKeepThemselves() throws {
@@ -78,13 +78,13 @@ private func scratch() throws -> String {
 private func tokens(_ n: Int) -> TokenCount { var t = TokenCount(); t.output = n; return t }
 
 @Test func projectRowsFoldWorktreesIntoTheirRepo() {
-    let roots = ["/d/boss-m3": "/d/boss", "/d/boss-qa": "/d/boss", "/v3/cockpit-pr-1": "/v3/cockpit"]
+    let roots = ["/d/boss-m3": "/d/boss", "/d/boss-qa": "/d/boss", "/web/webapp-pr-1": "/web/webapp"]
     let rows = projectRows(byDir: ["/d/boss": tokens(1), "/d/boss-m3": tokens(2), "/d/boss-qa": tokens(3),
-                                   "/v3/cockpit-pr-1": tokens(4)],
+                                   "/web/webapp-pr-1": tokens(4)],
                            cost: ["/d/boss-m3": 1, "/d/boss-qa": 2], root: { roots[$0] ?? $0 })
-    #expect(rows.map(\.label) == ["boss", "cockpit"])
+    #expect(rows.map(\.label) == ["boss", "webapp"])
     #expect(rows[0].tokens == 6)
     #expect(rows[0].cost == 3)
     #expect(rows[0].folded == ["/d/boss-m3", "/d/boss-qa"])
-    #expect(rows[1].folded == ["/v3/cockpit-pr-1"])                    // repo itself had no session
+    #expect(rows[1].folded == ["/web/webapp-pr-1"])                    // repo itself had no session
 }

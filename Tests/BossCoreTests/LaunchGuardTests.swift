@@ -28,3 +28,22 @@ import Testing
     #expect(appLaunchRefusal(env: vault, executable: app, bundleID: nil) == nil)
     #expect(appLaunchRefusal(env: [:], executable: app, bundleID: "com.peterv.claudeboss") == nil)
 }
+
+@Test func testDriveOnlyInTestInstances() {
+    let vault = ["BOSS_VAULT": "/tmp/v"]
+    #expect(testDriveEnabled(env: vault, bundleID: "com.peterv.claudeboss.test"))
+    #expect(testDriveEnabled(env: vault, bundleID: nil))   // dev binary from .build (needs BOSS_VAULT to start)
+    // Sam's apps: no BOSS_VAULT, and even with one a shipping id never gets the drive actions.
+    #expect(!testDriveEnabled(env: [:], bundleID: "com.peterv.claudeboss"))
+    #expect(!testDriveEnabled(env: [:], bundleID: "com.peterv.claudeboss.test"))
+    #expect(!testDriveEnabled(env: vault, bundleID: "com.peterv.claudeboss"))
+    #expect(!testDriveEnabled(env: vault, bundleID: "com.peterv.claudeboss.home"))
+}
+
+@Test func testUpdateRepoNeedsVaultAndFakeHome() {
+    let repo = ["BOSS_TEST_UPDATE_REPO": "/tmp/s/upd/repo"]
+    #expect(testUpdateRepo(env: repo.merging(["BOSS_VAULT": "/v", "CFFIXED_USER_HOME": "/h"]) { a, _ in a }) == "/tmp/s/upd/repo")
+    // Without the fake home, install.sh would install into /Applications: never.
+    #expect(testUpdateRepo(env: repo.merging(["BOSS_VAULT": "/v"]) { a, _ in a }) == nil)
+    #expect(testUpdateRepo(env: repo) == nil)
+}

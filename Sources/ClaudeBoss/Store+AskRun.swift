@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import BossCore
 
-/// One command the manager wants Peter to run. Nothing runs until RUN is clicked.
+/// One command the manager wants the user to run. Nothing runs until RUN is clicked.
 struct PendingRun: Identifiable {
     let id: String
     let req: AskRunRequest
@@ -29,10 +29,10 @@ extension Store {
             || ([manager].compactMap { $0 } + teams).contains { $0.readID != nil }   // a permission READ sheet
     }
 
-    /// A run request must be seen: raise the window, and bounce the Dock icon until Peter
+    /// A run request must be seen: raise the window, and bounce the Dock icon until the user
     /// looks (also when another sheet hides the popup for now).
-    private func bringToFront() {
-        guard !launchInBackground else { return }
+    func bringToFront() {
+        guard !launchInBackground, !afk else { return }   // AFK: held; toggleAFK raises it on return
         NSApp.activate(ignoringOtherApps: true)
         if let w = NSApp.windows.first(where: { $0.sheetParent == nil && $0.canBecomeMain }) {
             if w.isMiniaturized { w.deminiaturize(nil) }
@@ -51,13 +51,14 @@ extension Store {
     func startRun(_ run: PendingRun) {
         runQueue.removeAll { $0.id == run.id }
         let id = run.id, cmd = run.req.cmd, interactive = run.req.interactive
-        Task.detached {
+        // A GCD thread, not the Swift pool: an interactive run can wait up to an hour.
+        DispatchQueue.global().async {
             let (code, out) = interactive ? Self.runInTerminal(id, cmd) : Self.runPlain(cmd)
-            await MainActor.run { self.manager?.type(runResultMessage(id: id, exit: code, output: out)) }
+            Task { @MainActor in self.manager?.type(runResultMessage(id: id, exit: code, output: out)) }
         }
     }
 
-    /// Plain process in Peter's login shell, no Claude, no Boss tokens. Output goes to a file
+    /// Plain process in the user's login shell, no Claude, no Boss tokens. Output goes to a file
     /// (not a pipe) so a backgrounded child holding it open cannot hang us.
     nonisolated private static func runPlain(_ cmd: String) -> (Int32, String?) {
         let file = NSTemporaryDirectory() + "boss-run-\(UUID().uuidString).out"
@@ -82,7 +83,7 @@ extension Store {
         return (p.terminationStatus, text + (timedOut.value ? "\ntimed out after \(Int(askRunTimeout))s" : ""))
     }
 
-    /// A plain Terminal window (Peter types into it: logins, prompts), opened from a .command
+    /// A plain Terminal window (the user types into it: logins, prompts), opened from a .command
     /// file with `open`: no AppleScript, so no Automation permission that a rebuilt or
     /// differently signed app may silently lack. Only the exit code comes back, via a file.
     nonisolated private static func runInTerminal(_ id: String, _ cmd: String) -> (Int32, String?) {
@@ -95,7 +96,8 @@ extension Store {
         defer { try? fm.removeItem(atPath: dir) }
         let cmdFile = dir + "/cmd", exitFile = dir + "/exit", script = dir + "/run.command"
         // The command runs in its own zsh, so an `exit` inside it still reaches the echo.
-        let body = "#!/bin/zsh\n/bin/zsh -lc \"$(cat '\(cmdFile)')\"\necho $? > '\(exitFile)'\nexit\n"
+        // Ctrl-C or closing the window still reports (130) instead of waiting out the deadline.
+        let body = "#!/bin/zsh\ntrap \"echo 130 > '\(exitFile)'; exit 130\" INT HUP TERM\n/bin/zsh -lc \"$(cat '\(cmdFile)')\"\necho $? > '\(exitFile)'\nexit\n"
         guard fm.createFile(atPath: cmdFile, contents: Data(cmd.utf8), attributes: [.posixPermissions: 0o600]),
               fm.createFile(atPath: script, contents: Data(body.utf8), attributes: [.posixPermissions: 0o700])
         else { return (-1, "cannot write temp files") }
@@ -108,9 +110,11 @@ extension Store {
         let errText = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         open.waitUntilExit()
         guard open.terminationStatus == 0 else { return (-1, "cannot open Terminal: \(errText)") }
-        let deadline = Date().addingTimeInterval(askRunTimeout * 2)
+        let deadline = Date().addingTimeInterval(askRunTerminalTimeout)
         while !fm.fileExists(atPath: exitFile) {
-            if Date() > deadline { return (-1, "timed out waiting for the Terminal window") }
+            if Date() > deadline {
+                return (-1, "no exit code after \(Int(askRunTerminalTimeout / 60)) min: the command in the Terminal window is still running")
+            }
             Thread.sleep(forTimeInterval: 1)
         }
         Thread.sleep(forTimeInterval: 0.2)   // the echo may still be writing

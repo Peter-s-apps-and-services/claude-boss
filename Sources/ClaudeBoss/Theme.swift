@@ -20,7 +20,7 @@ final class ThemeStore {
         }
     }
     var sheetOpen = false
-    /// Presets Peter saved from a picture suggestion. Same name replaces.
+    /// Presets the user saved from a picture suggestion. Same name replaces.
     var custom: [NamedPalette] = UserDefaults.standard.data(forKey: "customPalettes").map(NamedPalette.decodeList) ?? [] {
         didSet { UserDefaults.standard.set(NamedPalette.encodeList(custom), forKey: "customPalettes") }
     }
@@ -189,6 +189,8 @@ struct BlockButton: View {
     var filled = false
     /// nil = the palette's ink, resolved at draw time.
     var tint: SwiftUI.Color?
+    /// Lines before the title shrinks, then cuts ("…"); nil: wraps freely (AskUserQuestion options, in a scroll view).
+    var lines: Int? = 1
     let action: () -> Void
 
     /// `title` is looked up in Localizable.strings; `verbatim` is shown as is (names, paths).
@@ -196,8 +198,9 @@ struct BlockButton: View {
         self.init(text: Text(title), filled: filled, tint: tint, action: action)
     }
 
-    init(verbatim: String, filled: Bool = false, tint: SwiftUI.Color? = nil, action: @escaping () -> Void) {
+    init(verbatim: String, filled: Bool = false, tint: SwiftUI.Color? = nil, lines: Int? = 1, action: @escaping () -> Void) {
         self.init(text: Text(verbatim: verbatim), filled: filled, tint: tint, action: action)
+        self.lines = lines
     }
 
     private init(text: Text, filled: Bool, tint: SwiftUI.Color?, action: @escaping () -> Void) {
@@ -209,7 +212,7 @@ struct BlockButton: View {
         Button(action: action) {
             title
                 .font(Theme.mono(10, .heavy))
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(lines).minimumScaleFactor(0.7)
                 .padding(.horizontal, 4).padding(.vertical, 3)
                 .frame(maxWidth: .infinity)
                 .foregroundStyle(filled ? Theme.paper : color)

@@ -77,7 +77,7 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
     let p = BossPaths(workspace: "/w", user: "Ana", projectsDir: "/tmp/x")
     let all = [managerPrompt(p), teamPrompt(name: "t", task: "do", p), importBrief(name: "t", task: "do", p),
                finishTeamMessage(p), afkOnMessage(p)].joined(separator: "\n")
-    #expect(!all.contains("Peter"))
+    #expect(!all.contains("Sam"))
     #expect(!all.contains("Local Dev"))
     #expect(!all.contains(" his ") && !all.contains(" him"))
     #expect(managerPrompt(p).contains("folders in /tmp/x"))
@@ -103,7 +103,7 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
 
 @Test func starterFilesAreNeutral() {
     let rules = starterRules(name: "Ana", personal: "")
-    #expect(!rules.contains("Peter") && !rules.contains("/Users/"))
+    #expect(!rules.contains("Sam") && !rules.contains("/Users/"))
     #expect(rules.contains("For Ana to review") && rules.contains("git pull --ff-only") && rules.contains("When Ana must choose"))
     let mine = starterRules(name: "Ana", personal: "Never touch ~/Private\n\n- Ask before deleting\n")
     #expect(mine.hasSuffix("- Never touch ~/Private\n- Ask before deleting\n"))
@@ -119,14 +119,14 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
     #expect(managerPrompt(p).contains("last ~80 lines of /w/Logs/homemgr.md"))
 }
 
-@Test func freshColleagueGetsNothingOfPeters() {
+@Test func freshColleagueGetsNothingOfSams() {
     let home = "/Users/tc"
     let c = defaultConfig(home: home, fullName: "Test Colleague", isDir: { _ in false })
     #expect(c == UserConfig(name: "Test", workspace: home + "/Documents/Claude Boss", projectsDir: home))
     let p = BossPaths(workspace: c.workspace, user: c.name, projectsDir: c.projectsDir)
     let all = [managerPrompt(p), teamPrompt(name: "t", task: "do", p),
                starterRules(name: c.name, personal: "")].joined(separator: "\n")
-    for s in ["Peter", "peterv", "Obsidian_Notes", "Local Dev", "cmux", "Jira"] { #expect(!all.contains(s), "\(s)") }
+    for s in ["Sam", "peterv", "Obsidian_Notes", "Local Dev", "cmux", "Jira"] { #expect(!all.contains(s), "\(s)") }
 }
 
 /// Q35: APPROVE ALL's time limit is a config.json setting, default 60 minutes.
@@ -151,9 +151,26 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
 /// N3: auto-trust answers; without it the tile asks once and recovers once answered.
 @Test func trustStepsWithAndWithoutAutoTrust() {
     #expect(trustStep(autoTrust: true, onScreen: true, awaiting: false) == .answer)
+    #expect(trustStep(autoTrust: true, onScreen: true, awaiting: true) == .answer)   // auto-trust switched on while red
     #expect(trustStep(autoTrust: true, onScreen: false, awaiting: false) == .none)
+    #expect(trustStep(autoTrust: true, onScreen: false, awaiting: true) == .answered)   // red, cursor unread, human answered
     #expect(trustStep(autoTrust: false, onScreen: true, awaiting: false) == .askUser)
     #expect(trustStep(autoTrust: false, onScreen: true, awaiting: true) == .none)   // stays red, asked once
     #expect(trustStep(autoTrust: false, onScreen: false, awaiting: true) == .answered)
     #expect(trustStep(autoTrust: false, onScreen: false, awaiting: false) == .none)
+    // Auto-trust answers once per prompt; a second arrow down would wrap back to "No, exit".
+    #expect(trustStep(autoTrust: true, onScreen: true, awaiting: false, answeredAgo: 3) == .none)
+    #expect(trustStep(autoTrust: true, onScreen: true, awaiting: false, answeredAgo: trustRetryWindow) == .askUser)
+    #expect(trustStep(autoTrust: true, onScreen: true, awaiting: true, answeredAgo: 60) == .none)
+    #expect(trustStep(autoTrust: true, onScreen: false, awaiting: true, answeredAgo: 60) == .answered)
+    #expect(trustStep(autoTrust: true, onScreen: false, awaiting: false, answeredAgo: 60) == .none)
+}
+
+/// Auto-recover is on by default and for configs from before it; off survives save (normalized) and reload.
+@Test func autoRecoverDefaultsOnAndOffRoundTrips() {
+    #expect(UserConfig().autoRecover)
+    var c = decodeConfig(Data(#"{"name":"P","workspace":"/w","projectsDir":"/p"}"#.utf8))!
+    #expect(c.autoRecover)
+    c.autoRecover = false
+    #expect(decodeConfig(encodeConfig(c.normalized(home: home)))?.autoRecover == false)
 }

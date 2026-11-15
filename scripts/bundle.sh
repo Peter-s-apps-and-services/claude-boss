@@ -65,7 +65,12 @@ strip -S "$APP/Contents/MacOS/ClaudeBoss"   # debug symbols carry this checkout'
 cp "$3" "$APP/Contents/Resources/AppIcon.icns"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
 cp README.md "$APP/Contents/Resources/README.md"   # the manager answers questions about the app from it
+cp scripts/daily-review.py "$APP/Contents/Resources/daily-review.py"   # FINISH DAY self-review helper (python3 stdlib)
+cp scripts/login-check.py "$APP/Contents/Resources/login-check.py"   # START DAY login check (python3 stdlib)
 cp -R starter "$APP/Contents/Resources/starter"   # starter kit: guides + generic skills
+cp -R plugin "$APP/Contents/Resources/plugin"   # the boss plugin every session loads with --plugin-dir
+sed -i '' "s/\"version\": \"0.0.0\"/\"version\": \"$VERSION\"/" "$APP/Contents/Resources/plugin/boss/.claude-plugin/plugin.json"
+grep -q "\"$VERSION\"" "$APP/Contents/Resources/plugin/boss/.claude-plugin/plugin.json"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"   # JetBrains Mono, IBM Plex (OFL 1.1, licenses inside)
 mkdir -p "$APP/Contents/Resources/en.lproj"
 cp build/Localizable.strings "$APP/Contents/Resources/en.lproj/Localizable.strings"

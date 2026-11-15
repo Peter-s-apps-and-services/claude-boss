@@ -90,8 +90,8 @@ struct UpdateSheet: View {
                     BlockButton(title: updater.installing ? "INSTALLING…" : "BUILDING…", filled: true) {}.frame(width: 130).disabled(true)
                 } else if updater.phase == .ready {
                     BlockButton(title: "RELAUNCH", filled: true) { updater.sheetOpen = false; updater.confirmRelaunch() }.frame(width: 130)
-                } else if updater.log.isEmpty && updater.hasRepo {
-                    BlockButton(title: "UPDATE", filled: true) { updater.sheetOpen = false; updater.apply() }.frame(width: 130)
+                } else if (updater.log.isEmpty || updater.phase == .failed) && updater.hasRepo {
+                    BlockButton(title: updater.phase == .failed && !updater.log.isEmpty ? "RETRY" : "UPDATE", filled: true) { updater.sheetOpen = false; updater.apply() }.frame(width: 130)
                 }
             }.padding(10)
         }

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: gemini-cost-unknown-volume
+expected_outcome: |
+  Per-1,000 cost $1.35 plus a sensitivity table across volumes, tagged numbers, pilot recommendation.

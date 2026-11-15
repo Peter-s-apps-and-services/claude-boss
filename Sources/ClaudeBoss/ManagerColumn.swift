@@ -155,11 +155,11 @@ struct WaitingStrip: View {
     let paths: BossPaths
 
     var body: some View {
-        let peter = task.waiting?.who.lowercased() == paths.user.lowercased()
+        let isUserWaiting = task.waiting?.who.lowercased() == paths.user.lowercased()
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(waitingText(task)).font(Theme.mono(10, peter ? .heavy : .regular))
-                    .foregroundStyle(peter ? Theme.accent : Theme.mute).lineLimit(1)
+                Text(waitingText(task)).font(Theme.mono(10, isUserWaiting ? .heavy : .regular))
+                    .foregroundStyle(isUserWaiting ? Theme.accent : Theme.mute).lineLimit(1)
                     .help(waitingText(task))
                 Spacer(minLength: 0)
                 switch catalog.sendStatus(task) {
@@ -209,7 +209,7 @@ struct PanelSwitch: View {
 }
 
 /// The Q&A tab: QUESTIONS (red, `boss ask`, click to answer) | ANSWERS (green, `boss answer`,
-/// kept until Peter dismisses them) sub-tabs, styled like the TASKS filters. One list at a
+/// kept until the user dismisses them) sub-tabs, styled like the TASKS filters. One list at a
 /// time; every item is its own bordered card with a colored stripe and a gap between cards.
 struct QAPanel: View {
     let store: Store
@@ -246,7 +246,7 @@ struct QAPanel: View {
                     Text(q.question.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
                         .font(Theme.prose(11, .bold)).lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    if let n = q.task { Text("task \(n)").font(Theme.mono(10)).foregroundStyle(Theme.mute) }
+                    if let n = q.taskID ?? q.task.map(String.init) { Text("task \(n)").font(Theme.mono(10)).foregroundStyle(Theme.mute) }
                 }
                 .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +342,7 @@ struct AnswerCard: View {
     private var meta: String {
         let when = ISO8601DateFormatter().date(from: answer.at)
             .map { $0.formatted(date: Calendar.current.isDateInToday($0) ? .omitted : .abbreviated, time: .shortened) } ?? ""
-        return ([store.files.paths.managerName, when] + (answer.task.map { [String(localized: "task \($0)")] } ?? [])).filter { !$0.isEmpty }
+        return ([store.files.paths.managerName, when] + ((answer.taskID ?? answer.task.map(String.init)).map { [String(localized: "task \($0)")] } ?? [])).filter { !$0.isEmpty }
             .joined(separator: " · ")
     }
 }
@@ -375,7 +375,7 @@ private struct LinkRow: View {
     }
 }
 
-/// App messages held behind Peter's draft for a while (the courier could not stash it).
+/// App messages held behind the user's draft for a while (the courier could not stash it).
 /// Click: what is held, why, and DELIVER NOW.
 private struct WaitingBadge: View {
     let session: Session

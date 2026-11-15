@@ -122,7 +122,7 @@ public func suggestTeamName(_ text: String, manager: String = defaultManagerName
     return name
 }
 
-/// The import list filtered as Peter types: case-insensitive substring of the title or the
+/// The import list filtered as the user types: case-insensitive substring of the title or the
 /// folder name. A blank query keeps everything.
 public func filterSessions(_ sessions: [PastSession], query: String) -> [PastSession] {
     let q = query.trimmingCharacters(in: .whitespaces)
@@ -170,7 +170,7 @@ public func mayBeOpenElsewhere(_ s: PastSession, now: Date = Date()) -> Bool {
 
 /// The first prompt of an imported session. It repeats the full team rules, because a
 /// resumed session with a long history tends to ignore --append-system-prompt and would
-/// otherwise ask Peter plain questions without NEEDS-HUMAN, so its tile never turns red.
+/// otherwise ask the user plain questions without NEEDS-HUMAN, so its tile never turns red.
 public func importBrief(name: String, task: String, _ p: BossPaths) -> String {
     precondition(!name.isEmpty && !task.isEmpty)
     let brief = "[BOSS] IMPORTED: this session is now team \"\(name)\" inside Claude Boss. " +

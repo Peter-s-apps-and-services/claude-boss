@@ -75,7 +75,7 @@ import Testing
         #expect(probed.isEmpty)
         #expect(c.projectsDir == "/Users/p" && c.workspace == "/Users/p/Documents/Claude Boss Home")
         #expect(c.blockedDirs.isEmpty && c.name == "Ana")
-        #expect(Edition.work.defaultConfig(home: "/Users/p", fullName: "Peter V") { _ in false }.workspace == "/Users/p/Documents/Claude Boss")
+        #expect(Edition.work.defaultConfig(home: "/Users/p", fullName: "Sam V") { _ in false }.workspace == "/Users/p/Documents/Claude Boss")
     }
 }
 
@@ -99,6 +99,29 @@ import Testing
         #expect(p.terminationStatus == 0)
         return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @Test func testIDNamesTheTestManager() {
+        var p = BossPaths(vault: "/s/vault", user: "u", projectsDir: "/s/p", isTest: true)
+        #expect(p.managerName == "mgr-test")
+        p.testID = "a1"
+        #expect(p.managerName == "mgr-test-a1")
+        var real = BossPaths(workspace: "/w", user: "u", projectsDir: "/p")
+        real.testID = "a1"
+        #expect(real.managerName == "mgr")
+    }
+
+    @Test func testTagAndPortSeparateParallelInstances() {
+        var p = BossPaths(vault: "/s/vault", user: "u", projectsDir: "/s/p", isTest: true)
+        #expect(p.teamPrefix == "test-" && p.previewPort == 47556)
+        p.testTag = "k3x9"; p.testPreviewPort = 47612
+        #expect(teamSessionName("demo", p) == "test-k3x9-demo" && teamSessionName("test-k3x9-demo", p) == "test-k3x9-demo"
+                && teamSessionName("test-demo", p) == "test-k3x9-demo")
+        #expect(previewURL(team: "demo", port: p.previewPort) == "http://127.0.0.1:47612/demo/")
+        #expect(importTeamName(title: "a very long imported session title", folder: "", taken: [], p).count <= 14)
+        var real = BossPaths(workspace: "/w", user: "u", projectsDir: "/p")
+        real.testTag = "k3x9"; real.testPreviewPort = 47612
+        #expect(real.teamPrefix == "" && real.previewPort == 47555)
     }
 
     @Test func homeIsOptIn() throws {

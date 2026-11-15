@@ -1,6 +1,6 @@
 import Foundation
 
-/// `boss ask-run`: the manager asks Peter to run a command; Peter clicks RUN in a popup.
+/// `boss ask-run`: the manager asks the user to run a command; the user clicks RUN in a popup.
 public struct AskRunRequest: Codable, Sendable {
     public let cmd: String
     public let why: String
@@ -9,6 +9,8 @@ public struct AskRunRequest: Codable, Sendable {
 }
 
 public let askRunTimeout: TimeInterval = 300
+/// `--interactive`: how long to wait for the user to finish in the Terminal window (logins take a while).
+public let askRunTerminalTimeout: TimeInterval = 3600
 public let askRunOutputCap = 4096
 public let askRunMaxCmd = 20_000
 public let askRunMaxQueue = 5

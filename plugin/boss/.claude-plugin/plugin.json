@@ -1,0 +1,5 @@
+{
+  "name": "boss",
+  "version": "0.0.0",
+  "description": "Claude Boss team skills (plan, review pages, mockups, explainers, design QA, context cost, trigger tests). Loaded by Claude Boss with --plugin-dir in every Boss session."
+}

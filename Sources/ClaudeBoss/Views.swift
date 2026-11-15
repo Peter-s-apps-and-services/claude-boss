@@ -49,7 +49,8 @@ struct ContentView: View {
         // SwiftUI shows one sheet at a time and silently drops a second one, so the run popup
         // waits until no other sheet is up, then appears. The setter is a no-op: a dismissal
         // caused by that gating must not cancel the run; CANCEL (Esc) is the only way out.
-        .sheet(item: Binding(get: { store.otherSheetOpen ? nil : store.runQueue.first }, set: { _ in })) { r in
+        // While AFK it is held too (nobody is there to finish a login); it shows when AFK goes off.
+        .sheet(item: Binding(get: { store.otherSheetOpen || store.afk ? nil : store.runQueue.first }, set: { _ in })) { r in
             AskRunSheet(store: store, run: r)
         }
     }
@@ -76,6 +77,7 @@ struct TitleBar: View {
             let alive = store.teams.filter(\.isAlive).count
             Text(verbatim: String(localized: "\(Date.now.formatted(.dateTime.weekday().day().month())) · \(alive)/\(maxTeams) RUNNING")
                  + (store.afk ? String(localized: " · AFK") : "")
+                 + (store.afk && !store.runQueue.isEmpty ? String(localized: " · RUN WAITING") : "")   // held until AFK goes off
                  + (store.restartPending ? String(localized: " · RESTARTING…") : "")
                  + (store.dayClosedShown ? String(localized: " · DAY CLOSED — SAFE TO QUIT") : ""))
                 .font(Theme.mono(11))

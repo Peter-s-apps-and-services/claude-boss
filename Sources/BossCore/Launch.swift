@@ -57,12 +57,41 @@ public struct LaunchSpec: Codable, Equatable, Sendable {
 }
 
 /// The folder-trust dialog Claude Code shows on first use of a folder. We look for
-/// both lines so an ordinary screen that merely mentions trust never matches.
-/// Whitespace is ignored: in a narrow tile (15 tiles) Claude Code wraps the option over lines.
-public func isTrustPrompt(_ screen: String) -> Bool {
-    let flat = screen.filter { !$0.isWhitespace }
-    return flat.contains("Yes,Itrustthisfolder") && flat.contains("No,exit")
+/// "No, exit" plus the Yes line or the dialog's "Quick safety check" heading, so an ordinary
+/// screen that merely mentions trust never matches (nor the bypass-permissions warning, which
+/// also offers "No, exit"). Whitespace is ignored: in a narrow tile Claude Code wraps the text
+/// over lines, and at ~6 columns in a short tile (15 tiles, 1100pt window) it drops the Yes line.
+/// `visible`: the live screen only. The dialog's footer "Esc to cancel" must be there: after the
+/// dialog closes its text stays in the scrollback `screen` includes, and a 15-tile grid shows
+/// only ~6 rows, too few to reach "No, exit".
+public func isTrustPrompt(_ screen: String, visible: String? = nil) -> Bool {
+    // Only the live dialog: the text after the previous footer, so trust text left in the history
+    // never matches a later "Esc to cancel" dialog (an MCP approval before the first hook).
+    if let visible, !showsDialog(visible) { return false }   // cheap: the live screen is a few rows
+    let flat = screen.filter { !$0.isWhitespace }.components(separatedBy: "Esctocancel").suffix(2).joined()
+    return flat.contains("No,exit") && (flat.contains("Yes,Itrustthisfolder") || flat.contains("Quicksafetycheck"))
 }
+
+/// Any Claude Code dialog (trust, MCP approval...) is open: its footer "Esc to cancel" is on the live screen.
+public func showsDialog(_ visible: String) -> Bool { visible.filter { !$0.isWhitespace }.contains("Esctocancel") }
+
+/// Keys that accept the trust dialog: arrow down from the default "No, exit" to "Yes, I trust",
+/// then Return. Sent once per prompt: a second arrow down wraps back to "No, exit".
+public let trustAnswerKeys = (down: "\u{1b}[B", confirm: "\r")
+
+/// The keys that answer yes. A fresh prompt has the cursor on its default "No, exit". A red tile
+/// (`awaiting`) may have had a human move it: read the `visible` cursor; nil when it cannot be read.
+public func trustKeys(visible: String, awaiting: Bool) -> [String]? {
+    guard awaiting else { return [trustAnswerKeys.down, trustAnswerKeys.confirm] }
+    let flat = visible.filter { !$0.isWhitespace }
+    if flat.range(of: #"❯(\d+\.)?Yes,"#, options: .regularExpression) != nil { return [trustAnswerKeys.confirm] }
+    if flat.range(of: #"❯(\d+\.)?No,exit"#, options: .regularExpression) != nil { return [trustAnswerKeys.down, trustAnswerKeys.confirm] }
+    return nil
+}
+
+/// After the one auto-answer, how long the prompt may stay on screen (a narrow tile can show it
+/// stale) before the tile turns red for a human instead of the app sending more keys.
+public let trustRetryWindow: TimeInterval = 15
 
 /// What to do about the trust prompt on one stuck-check tick.
 public enum TrustStep: Equatable, Sendable {
@@ -75,9 +104,13 @@ public enum TrustStep: Equatable, Sendable {
     case answered
 }
 
-/// `awaiting`: the tile is already red for this prompt.
-public func trustStep(autoTrust: Bool, onScreen: Bool, awaiting: Bool) -> TrustStep {
-    if autoTrust { return onScreen ? .answer : .none }
+/// `awaiting`: the tile is already red for this prompt. `answeredAgo`: seconds since this
+/// session's one auto-answer (nil: not answered). Never a second answer: past the retry window
+/// a prompt still on screen is the user's, as with auto-trust off.
+public func trustStep(autoTrust: Bool, onScreen: Bool, awaiting: Bool, answeredAgo: TimeInterval? = nil) -> TrustStep {
+    // A red tile whose prompt is gone was answered by a human (auto-trust may not have read its cursor).
+    if autoTrust, answeredAgo == nil, !(awaiting && !onScreen) { return onScreen ? .answer : .none }
+    if let ago = answeredAgo, ago < trustRetryWindow { return .none }
     if onScreen { return awaiting ? .none : .askUser }
     return awaiting ? .answered : .none
 }
@@ -118,14 +151,14 @@ public func startNeedsConfirm(_ state: TileState, pendingPermissions: Int) -> Bo
 public func claudeArgs(_ spec: LaunchSpec, resume: Bool, settingsPath: String,
                        systemPrompt: String, vaultDir: String, initialPrompt: String?,
                        remoteControl: Bool = false, remoteName: String = remoteSessionName,
-                       permissionMode: PermissionMode = .auto) -> [String] {
+                       permissionMode: PermissionMode = .auto, pluginDir: String? = nil) -> [String] {
     precondition(!spec.sessionID.isEmpty && spec.dir.hasPrefix("/"))
     precondition(settingsPath.hasPrefix("/"))
     // --name on resume too: an imported session must take its team name, the address
     // mgr and other teams message. For our own sessions it is the same name again.
     var args: [String] = resume ? ["--resume", spec.sessionID] : ["--session-id", spec.sessionID]
     args += ["--name", spec.name]
-    // Remote Control is for the manager only: Peter drives everything through it from his
+    // Remote Control is for the manager only: the user drives everything through it from their
     // phone, and team tiles must never be reachable from outside. The name is always given
     // because the flag's value is optional: bare, it would swallow the trailing prompt.
     if remoteControl {
@@ -133,6 +166,8 @@ public func claudeArgs(_ spec: LaunchSpec, resume: Bool, settingsPath: String,
     }
     args += ["--settings", settingsPath, "--permission-mode", permissionMode.rawValue,
              "--add-dir", vaultDir, "--append-system-prompt", systemPrompt]
+    // The bundled boss plugin (boss:plan, ...): session-only, so the user's normal Claude never sees it.
+    if let p = pluginDir, p.hasPrefix("/") { args += ["--plugin-dir", p] }
     if let model = spec.model, !model.isEmpty { args += ["--model", model] }
     if let p = initialPrompt, !p.isEmpty { args.append(p) }
     assert(args.contains("--settings"))
@@ -153,7 +188,8 @@ public let testSessionDeny = [
 /// The settings layered onto every session via --settings (the user's own
 /// ~/.claude/settings.json is untouched and still applies).
 public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
-                                claudeMdExcludes: [String] = [], deny: [String] = []) -> Data {
+                                claudeMdExcludes: [String] = [], deny: [String] = [],
+                                skillsOff: [String] = []) -> Data {
     precondition(port > 0)
     func hook(_ timeout: Int) -> JSONValue {
         .array([.object(["hooks": .array([.object([
@@ -170,12 +206,12 @@ public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
         // "light-ansi" draws every color, the user-message box included, from the 16 ANSI
         // slots, so the app's palette (COLORS sheet) controls all of it, live; slots are
         // assigned by role, so the Dark palette needs no theme switch. Set per session so
-        // Peter's own terminals keep his global theme.
+        // The user's own terminals keep their global theme.
         "theme": .string(claudeCodeTheme),
         "statusLine": .object(["type": .string("command"), "command": .string(statusLineCommand)]),
         "hooks": .object([
             "UserPromptSubmit": hook(5),
-            // Any tool activity proves no dialog is blocking: clears red after Peter
+            // Any tool activity proves no dialog is blocking: clears red after the user
             // answered in the terminal, and keeps an interrupted turn from looking stuck.
             "PostToolUse": hook(5),
             "Stop": hook(5),
@@ -184,13 +220,18 @@ public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
             // Live subagent count per tile (background agents outlive their tool call).
             "SubagentStart": hook(5),
             "SubagentStop": hook(5),
-            // Held open until Peter clicks. A day is the most we wait; on timeout
+            // Held open until the user clicks. A day is the most we wait; on timeout
             // Claude Code falls back to its normal terminal prompt.
             "PermissionRequest": hook(86_400),
         ]),
     ])
     if !claudeMdExcludes.isEmpty, case .object(var o) = settings {
         o["claudeMdExcludes"] = .array(claudeMdExcludes.map { .string($0) })
+        settings = .object(o)
+    }
+    // Hides these personal skills in Boss sessions only; merges with the user's own skillOverrides.
+    if !skillsOff.isEmpty, case .object(var o) = settings {
+        o["skillOverrides"] = .object(Dictionary(uniqueKeysWithValues: skillsOff.map { ($0, JSONValue.string("off")) }))
         settings = .object(o)
     }
     if !deny.isEmpty, case .object(var o) = settings {
@@ -245,6 +286,18 @@ public func isForbiddenDir(_ path: String, blocked: [String]) -> Bool {
 /// A test instance (BOSS_VAULT) under a shipping bundle id would share that app's UserDefaults
 /// (palette, window frame, widths: CFFIXED_USER_HOME does not move them) and receive quits sent to it.
 public let shippingBundleIDs: Set<String> = ["com.peterv.claudeboss", "com.peterv.claudeboss.home"]
+
+/// The test-only drive actions (ClaudeBoss/TestDrive.swift) run only in a test instance (BOSS_VAULT),
+/// and a test instance never runs under a shipping id (see appLaunchRefusal), so the user's app never has them.
+public func testDriveEnabled(env: [String: String], bundleID: String?) -> Bool {
+    env["BOSS_VAULT"] != nil && !shippingBundleIDs.contains(bundleID ?? "")
+}
+
+/// A test instance's UPDATE repo (a scratch clone): only with a fake home as well, since install.sh
+/// installs into that home (INSTALL_DIR) and never into /Applications or the real defaults then.
+public func testUpdateRepo(env: [String: String]) -> String? {
+    env["BOSS_VAULT"] != nil && env["CFFIXED_USER_HOME"] != nil ? env["BOSS_TEST_UPDATE_REPO"] : nil
+}
 
 public func appLaunchRefusal(env: [String: String], executable: String, bundleID: String? = nil) -> String? {
     if env["BOSS_PORT"] != nil || env["BOSS_TOKEN"] != nil {

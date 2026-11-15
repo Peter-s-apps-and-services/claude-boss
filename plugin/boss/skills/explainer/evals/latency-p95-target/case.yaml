@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: latency-p95-target
+expected_outcome: |
+  Answer first: no, p95 ~307-332 ms > 300 ms target; numbers tagged, counting rule, decisions block, numbers checked.
+context:
+  scaffold_script: place-files.sh

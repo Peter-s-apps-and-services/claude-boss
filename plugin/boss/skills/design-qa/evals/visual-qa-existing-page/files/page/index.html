@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile Progress Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* Ivory palette, byte for byte from BossCore Palette.ivoryPalette */
+:root {
+  --paper:#F1EAD8; --ink:#141413; --mute:#4A4740; --accent:#D7261E; --msg:#E3D9C1; --green:#2E6B30;
+  --greenfill:#2E6B30; --redfill:#A51D16; --warn:#F2C230;
+  --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  --prose: "IBM Plex Sans", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: light; } }
+:root[data-theme="dark"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:400 1.125rem/1.55 var(--prose); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 32px 16px 80px; }
+.prose { max-width: 68ch; }
+h1 { font: 800 clamp(2rem, 5vw, 3.4rem)/1.05 var(--mono); letter-spacing:-.02em; margin:.2em 0 .4em; text-transform:uppercase; }
+h2 { font: 800 1.5rem/1.2 var(--mono); text-transform:uppercase; margin: 3rem 0 .6rem; border-top: 2px solid var(--ink); padding-top: 1rem; }
+h3 { font: 700 1.1rem/1.2 var(--mono); margin: 1.6rem 0 .5rem; }
+.eyebrow { font: 700 .8rem var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--mute); }
+p { margin: 0 0 1em; }
+code { font-family: var(--mono); font-size: .9em; background: var(--msg); padding: 0 .25em; }
+.card { border:2px solid var(--ink); box-shadow:5px 5px 0 var(--ink); background:#F7F1E2; padding: 18px 20px; margin: 1.2rem 0; max-width: 80ch; }
+.card.rec { background: var(--ink); color: var(--paper); box-shadow:5px 5px 0 var(--mute); }
+.card.rec b { color: #fff; }
+.small { font-size: .95rem; color: var(--mute); }
+
+/* option picker */
+.picker { display:flex; flex-wrap:wrap; gap:10px; margin: 1rem 0 1.2rem; }
+.picker button { font: 800 .9rem var(--mono); text-transform:uppercase; padding: 8px 12px; background: var(--paper);
+  color: var(--ink); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--ink); cursor:pointer; }
+.picker button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.picker button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* matrices at real size: matrix width ~600pt on the user's laptop (1512 - manager 622 - board 290) */
+.mats { display:flex; flex-wrap:wrap; gap: 28px; align-items:flex-start; }
+.matbox { min-width:0; max-width:100%; overflow-x:auto; }
+.matbox .eyebrow { margin-bottom: 6px; }
+.matrix { width: 600px; height: 820px; display:grid; gap: 2px; background: var(--ink); border: 2px solid var(--ink); }
+.m22 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+.m53 { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, 1fr); }
+
+/* ---- the tile, mirroring TileView / TileTitleBar ---- */
+.tile { position:relative; background: var(--paper); display:flex; flex-direction:column; min-width:0; min-height:0; font-family: var(--mono); }
+.tile.red::after { content:""; position:absolute; inset:0; border:4px solid var(--accent); pointer-events:none; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity:.15; } }
+@media (prefers-reduced-motion: reduce) { .tile.red::after { animation:none; } }
+.tb { position:relative; background: var(--ink); color: var(--paper); font: 800 12px/1 var(--mono);
+  padding: 0 14px; display:flex; align-items:center; gap: 8px; height: 26px; white-space:nowrap; cursor: default; }
+.tile.red .tb { background: var(--accent); }
+.tb::before, .tb::after { content:""; position:absolute; top:50%; width:0; height:0; border-top:6px solid transparent; border-bottom:6px solid transparent; transform: translateY(-50%); }
+.tb::before { left:0; border-left:6px solid var(--paper); }
+.tb::after { right:0; border-right:6px solid var(--paper); }
+.tb .badge { font: 800 11px/1 var(--mono); padding: 2px 4px; border: 2px solid currentColor; flex: none; }
+.tb .name { overflow:hidden; text-overflow:ellipsis; min-width: 0; }
+.tb .meta { font-weight: 700; font-size: 10px; opacity: .85; }
+.tb .sp { flex: 1; }
+.tb .lbl { font: 700 10px/1 var(--mono); letter-spacing: 1px; flex:none; }
+.tb .ctl { font: 400 12px/1 var(--mono); flex:none; letter-spacing: 4px; }
+.tb .cnt { font: 800 11px/1 var(--mono); flex:none; font-variant-numeric: tabular-nums; }
+.tb .plus { font: 800 9px/1 var(--mono); border: 1.5px solid currentColor; padding: 1px 2px; flex:none; }
+/* narrow tiles: the two-row title (ViewThatFits fallback) */
+.tile.narrow .tb { height:auto; flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 10px; }
+.tile.narrow .tb .row { display:flex; align-items:center; gap: 6px; min-width:0; overflow:hidden; }
+.tile.narrow .tb .ctl { letter-spacing: 2px; flex-shrink:1; min-width:0; overflow:hidden; }
+.tile.narrow .tb .lbl { flex-shrink:0; }
+.tile.narrow .tb .plus, .tile.narrow .tb .cnt { flex-shrink:0; }
+.tile.narrow .sub { max-height: calc(2 * 1.2em + 6px); }
+.tile.narrow .cnt.chip { padding: 1px 2px; border-width: 1px; }
+.tile.narrow .tb .meta2 { font: 700 10px/1 var(--mono); opacity:.85; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.tile.narrow .sub { white-space: normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.tile.warn .tb { background: var(--warn); color: var(--ink); }
+.tile.warn .tb::before, .tile.warn .tb::after { border-color: transparent; }
+.tile.warn .tb::before { border-left-color: var(--paper); } .tile.warn .tb::after { border-right-color: var(--paper); }
+.tape { height:5px; border-bottom:2px solid var(--ink); background: repeating-linear-gradient(135deg, var(--ink) 0 5px, var(--warn) 5px 10px); }
+.sub { font: 400 9px/1.2 var(--mono); color: var(--mute); padding: 3px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sub b { color: var(--ink); font-weight: 700; }
+.term { flex:1; overflow:hidden; white-space:nowrap; padding: 4px 8px; font: 500 10px/1.45 var(--mono); color: var(--ink); }
+.term .d { color: var(--mute); }
+.foot { height: 22px; border-top: 2px solid var(--ink); display:flex; align-items:center; font: 400 10px var(--mono); padding: 0 6px; gap: 6px; white-space:nowrap; overflow:hidden; }
+.foot .sp { flex:1; }
+.tile.empty { background: var(--paper); background-image: radial-gradient(var(--msg) 1px, transparent 1px); background-size: 6px 6px; }
+
+/* A: thin bar strip under the title */
+.barA { height: 8px; background: var(--msg); position:relative; border-top: 2px solid var(--paper); border-bottom: 2px solid var(--ink); }
+.barA i { top:0; bottom:0; }
+.barA i { position:absolute; left:0; background: var(--ink); }
+.barA .ghost { position:absolute; top:-3px; bottom:-3px; border-right: 3px solid var(--mute); }
+.tile.red .barA i { background: var(--accent); }
+.done .barA i { background: var(--green); }
+
+/* B: segmented pips strip */
+.pips { display:flex; gap: 2px; padding: 3px 8px 2px; border-bottom: 2px solid var(--ink); background: var(--paper); }
+.pips i { flex: 1 1 0; max-width: 14px; height: 6px; border: 1.5px solid var(--ink); }
+.pips i.on { background: var(--ink); }
+.pips i.cur { background: repeating-linear-gradient(135deg, var(--ink) 0 1.5px, transparent 1.5px 3px); }
+.pips i.new { border-style: dashed; }
+.tile.red .pips i.on { background: var(--accent); border-color: var(--accent); }
+.done .pips i { background: var(--green); border-color: var(--green); }
+
+/* C: ring next to the badge */
+.ring { flex:none; display:block; }
+
+/* D: whole title bar fills */
+.tile.fillD .tb { background: linear-gradient(to right, var(--greenfill) var(--p), var(--ink) var(--p)); }
+.tile.fillD.red .tb { background: linear-gradient(to right, var(--ink) var(--p), var(--accent) var(--p)); }
+.tile.fillD.warn .tb { background: linear-gradient(to right, #C99A12 var(--p), var(--warn) var(--p)); }
+.tile.fillD .tb .ghostD { position:absolute; bottom:0; height:5px; border-right: 3px solid var(--paper); }
+
+/* ---- round 2: thin green fills ---- */
+:root { --g:#3A7D3C; --ghi:#7DC47A; }
+.barA.g { background:#D6CCB2; }
+.barA.g i { background: var(--g); }
+.tile.red .barA.g i { background: var(--ink); }
+.topA3 { position:absolute; left:0; right:0; top:0; height:3px; z-index:3; pointer-events:none; }
+.topA3 i { display:block; height:100%; background: var(--ghi); }
+.topA3 .gh { position:absolute; top:0; height:5px; border-right:2px solid var(--paper); }
+.tile.warn .topA3 i { background: var(--g); }
+.tile.red .topA3 i { background: var(--paper); }
+.barA4 { height:4px; background:#3A3936; position:relative; }
+.barA4 i, .barA4 .gh { position:absolute; left:0; top:0; bottom:0; background: var(--ghi); }
+.barA4 .gh { background:none; border-right:2px solid var(--paper); }
+.tile.red .barA4 { background:#F08A84; } .tile.red .barA4 i { background: var(--ink); }
+.tile.warn .barA4 { background: var(--ink); }
+.cnt.chip { padding: 2px 4px; border: 1.5px solid currentColor; background: linear-gradient(to right, rgba(125,196,122,.6) var(--p), transparent var(--p)); }
+.tile.red .cnt.chip { background: linear-gradient(to right, rgba(241,234,216,.45) var(--p), transparent var(--p)); }
+.tile.warn .cnt.chip { background: linear-gradient(to right, rgba(46,107,48,.5) var(--p), transparent var(--p)); }
+.tile.tint6 .tb { background: linear-gradient(to right, #22402A var(--p), var(--ink) var(--p)); }
+.tile.tint6.red .tb { background: var(--accent); }
+.tile.tint6.warn .tb { background: var(--warn); }
+.round2 { border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); padding: 4px 18px 24px; margin: 1.5rem 0 1rem; background:#F5EEDD; }
+.round2 > h2:first-child { border-top: 0; margin-top: 1rem; }
+
+/* ---- round 3: A5 chip colours. Base layer + fill overlay clipped to p%, so the text flips colour exactly at the fill edge ---- */
+.cnt.chip3 { position:relative; padding: 2px 4px; border: 1.5px solid var(--bd); background: var(--bg); color: var(--fg); box-shadow: 0 0 0 1.5px var(--halo); }
+.cnt.chip3 .ov { position:absolute; inset:0; padding: inherit; background: var(--fill); color: var(--ffg); }
+.tile.narrow .cnt.chip3 { padding: 1px 2px; border-width: 1px; }
+.r3sheet .tile .term, .r3sheet .tile .foot { display:none; }
+.r3sheet .cell .tile { height:auto; }
+.r3grid { display:grid; gap: 10px 14px; align-items:end; }
+.r3grid.w { grid-template-columns: repeat(4, 300px); }
+.r3grid.n { grid-template-columns: repeat(4, 122px); margin-top: 16px; }
+.r3grid .rowlab, .r3grid .colhd { grid-column: 1 / -1; }
+.r3grid .rowlab { font: 700 11px/1.3 var(--mono); text-transform:uppercase; letter-spacing:.06em; color: var(--mute); align-self:center; }
+.r3grid .cell .tile { border: 2px solid var(--ink); width:100%; }
+.r3sheet { overflow-x:auto; padding-bottom: 4px; }
+table.cr { border-collapse: collapse; font: 400 .85rem/1.3 var(--mono); margin-top: 12px; }
+table.cr th, table.cr td { border: 2px solid var(--ink); padding: 4px 8px; text-align:right; }
+table.cr th { background: var(--ink); color: var(--paper); font-weight: 800; text-align:left; }
+table.cr td:first-child { text-align:left; font-weight:700; }
+table.cr td.low { background: var(--msg); font-weight: 800; }
+table.cr td.low::after { content:" low"; font-size:.75em; }
+.round3 { border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 4px 18px 24px; margin: 1.5rem 0 1rem; background:#F7F1E2; }
+.round3 > h2:first-child { border-top: 0; margin-top: 1rem; }
+
+/* hover checklist popover */
+.pop { display:none; position:absolute; z-index: 30; top: 100%; left: 6px; width: 290px; background: var(--paper);
+  border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 8px 10px; font: 400 11px/1.5 var(--mono); color: var(--ink); white-space: normal; text-align:left; letter-spacing:0; }
+.tb:hover .pop, .pop.show { display:block; }
+.tile:nth-child(5n) .pop, .tile:nth-child(5n-1) .pop { left:auto; right: 6px; }
+.m22 .tile:nth-child(2n) .pop { left:auto; right:6px; }
+.pop h4 { margin: 0 0 4px; font: 800 11px var(--mono); display:flex; justify-content:space-between; gap: 8px; }
+.pop ul { list-style:none; margin: 0; padding: 0; max-height: 260px; overflow:auto; }
+.pop li { padding-left: 1.6em; text-indent: -1.6em; }
+.pop li.x { color: var(--mute); text-decoration: line-through; text-decoration-color: rgba(20,20,19,.35); }
+.pop li.cur { font-weight: 800; background: var(--msg); }
+.pop li.new::after { content:" new"; font-size: 9px; font-weight:800; border:1px solid var(--ink); padding: 0 2px; margin-left: 4px; }
+.pop .foot2 { border-top: 2px solid var(--ink); margin-top: 6px; padding-top: 4px; color: var(--mute); font-size: 10px; }
+
+/* state sheet */
+.sheet { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 18px; }
+.sheet.narrow { grid-template-columns: repeat(auto-fill, 122px); gap: 14px; }
+.cell .cap { font: 700 11px var(--mono); color: var(--mute); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .06em; }
+.cell .tile { border: 2px solid var(--ink); height: 112px; }
+.sheet.narrow .cell .tile { height: 140px; width: 122px; }
+.sheet:not(.narrow) .cell .tile { width: 300px; max-width:100%; }
+
+/* expanded view */
+.expanded { display:grid; grid-template-columns: 1fr 300px; border: 2px solid var(--ink); height: 420px; max-width: 980px; background: var(--paper); }
+.expanded .tile { border-right: 2px solid var(--ink); }
+.rail { padding: 10px 12px; font: 400 12px/1.6 var(--mono); overflow:auto; }
+.rail h4 { font: 800 12px var(--mono); margin: 0 0 6px; text-transform: uppercase; letter-spacing: 1px; }
+.rail ul { list-style:none; padding:0; margin:0; }
+.rail li { padding-left: 1.6em; text-indent: -1.6em; }
+.rail li.x { color: var(--mute); }
+.rail li.cur { background: var(--ink); color: var(--paper); font-weight: 800; }
+@media (max-width: 760px) { .expanded { grid-template-columns: 1fr; height:auto; } .expanded .tile { height: 260px; border-right:0; border-bottom:2px solid var(--ink); } }
+
+table.cmp { border-collapse: collapse; width: 100%; max-width: 1000px; font-size: 1rem; }
+table.cmp th, table.cmp td { border: 2px solid var(--ink); padding: 8px 10px; text-align: left; vertical-align: top; }
+table.cmp th { background: var(--ink); color: var(--paper); font: 800 .85rem var(--mono); text-transform: uppercase; }
+.tablewrap { overflow-x:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="eyebrow">Claude Boss · mockups · 2026-11-13</div>
+<h1>Plan progress in the tile title</h1>
+<div class="prose">
+<p>Each team writes a <code>## Plan</code> checklist in its log and ticks items as it goes. The tile title shows <b>done/total</b>. When a team adds items, the total goes up, so the bar can move backwards. Below are four options in the real Ivory palette and title-bar layout. Each one is shown at real size in a 2x2 and a 5x3 matrix. Hover any title bar to see the checklist.</p>
+</div>
+
+<section class="round3">
+<h2>Round 3 · A5 chip colours</h2>
+<div class="prose"><p>You liked A5, the fill inside the count chip, but not its colours on the red and yellow title bars. The ink version stays as it is: the first row of every sheet below is that ink bar, for reference. Here are six treatments for the <b>red (needs you)</b> and <b>yellow (approve all)</b> bars, each at 0/12, 7/12, 7/15 and 12/12, at 2x2 width (300pt) and 5x3 width (122pt). The contrast ratios under each treatment are computed from the same colours (WCAG; small text needs 4.5, a shape edge needs 3).</p></div>
+<div class="card rec" id="rec3"></div>
+<div class="picker" role="group" aria-label="Choose round 3 treatment" id="pick3"></div>
+<div class="mats">
+  <div class="matbox"><div class="eyebrow">2x2 · tiles ~298 x 408pt</div><div class="matrix m22" id="m22c"></div></div>
+  <div class="matbox"><div class="eyebrow">5x3 · tiles ~118 x 272pt</div><div class="matrix m53" id="m53c"></div></div>
+</div>
+<div id="sheets3"></div>
+</section>
+
+<section class="round2">
+<h2>Round 2 · thin green fills</h2>
+<div class="prose"><p>Your feedback: keep the hover and expanded checklist, D's full green is too much, try a <b>thin</b> green fill. Here are five variants. They all use the app's own green: <span style="background:#3A7D3C;color:#fff;padding:0 .3em;font-family:var(--mono)">#3A7D3C</span> on paper, and a lighter <span style="background:#141413;color:#7DC47A;padding:0 .3em;font-family:var(--mono)">#7DC47A</span> where it sits on the ink title bar. One rule for every variant: <b>on a red (needs you) tile the fill turns paper or ink</b>, so red stays the only alarm and you never see red next to green.</p></div>
+<div class="card rec"><b>Round 2 recommendation: A4, the title bar's underline fills green.</b> It's the thinnest variant and stays inside the title bar's outline. The light green (#7DC47A) on ink reads about 9:1, so you can spot it even on 118pt tiles. When a team adds items, a paper tick marks where the line ended before (7/12 to 7/15). On red and yellow tiles it switches to paper or ink, so it never competes with the alarms. The QA reviewer ranked it first too.
+<br><br>Runner-up: <b>A2</b> (a separate green bar under the title, the round-1 A in green): calmer, but less visible at 5x3. <b>A6</b> now tints only ink title bars; red and yellow stay flat. A5 is the quietest, and on 5x3 tiles the chip takes width from the label.</div>
+<div class="picker" role="group" aria-label="Choose round 2 variant" id="pick2">
+  <button data-opt="A2" aria-pressed="true">A2 · bar under title</button>
+  <button data-opt="A3" aria-pressed="false">A3 · top edge</button>
+  <button data-opt="A4" aria-pressed="false">A4 · title underline</button>
+  <button data-opt="A5" aria-pressed="false">A5 · count chip</button>
+  <button data-opt="A6" aria-pressed="false">A6 · soft tint</button>
+</div>
+<div class="mats">
+  <div class="matbox"><div class="eyebrow">2x2 · tiles ~298 x 408pt</div><div class="matrix m22" id="m22b"></div></div>
+  <div class="matbox"><div class="eyebrow">5x3 · tiles ~118 x 272pt</div><div class="matrix m53" id="m53b"></div></div>
+</div>
+<h3 style="margin-top:2rem">Every state, every variant</h3>
+<p class="prose small">Top row: 2x2 width (300pt). Bottom row: 5x3 width (122pt). Hover a title for the checklist.</p>
+<div id="sheets2"></div>
+</section>
+
+<h2 style="margin-top:3rem">Round 1</h2>
+<div class="card rec">
+<b>Round 1 recommendation: A, the thin bar, plus the count in the title.</b> It keeps the title bar as it is today (ink, red means it needs you, yellow means approve all). It still reads at 5x3, where tiles are about 118pt wide, and it can shrink without breaking. The current step replaces the path line under the title, and the full path moves to the hover checklist. When a team adds items, a small tick shows where the bar was and a <b>+3</b> tag appears for a few minutes.
+<br><br>Runner-up: <b>D (the title bar fills green)</b>. You can read it from across the room, but it competes with red and yellow, which currently mean "needs you" and "approve all".
+</div>
+
+<h2>1 · In the matrix, at real size</h2>
+<p class="prose small">The matrix is 600pt wide: your laptop screen (1512pt) minus the manager column (622) and the leaderboard (290). On an external display every tile gets wider, so 5x3 here is the worst case.</p>
+<div class="picker" role="group" aria-label="Choose option">
+  <button data-opt="A" aria-pressed="true">A · thin bar</button>
+  <button data-opt="B" aria-pressed="false">B · pips</button>
+  <button data-opt="C" aria-pressed="false">C · ring</button>
+  <button data-opt="D" aria-pressed="false">D · bar fills</button>
+</div>
+<div class="mats">
+  <div class="matbox"><div class="eyebrow">2x2 · tiles ~298 x 408pt</div><div class="matrix m22" id="m22"></div></div>
+  <div class="matbox"><div class="eyebrow">5x3 · tiles ~118 x 272pt</div><div class="matrix m53" id="m53"></div></div>
+</div>
+
+<h2>2 · Every state, every option</h2>
+<p class="prose small">Each option shows the same seven states, including approve all (yellow title bar with caution tape). At 2x2 and smaller the real title bar already wraps to two lines, so the count (and the ring in C) sits on the second line, in place of the "opus · 2 agents" text, which is the first thing to give way. At 5x3 there is no room on line 2 (the label plus three buttons already fill it in the app today), so the count moves up to line 1 next to the name. The name gets shorter, the alarm label never does, and the +3 tag is left out there because the tick on the bar shows the growth. The top row of each is at 2x2 width (300pt) and the bottom row at 5x3 width (122pt). The line under the title shows the current step: the first unticked item.</p>
+<div id="sheets"></div>
+
+<h2>3 · Hover and expanded</h2>
+<p class="prose">Hovering the title bar opens the checklist. Ticked items are struck through, the current item is highlighted, and items added after the start are tagged <b>new</b>. The footer shows the percentage, when the plan last changed and the path. When a tile is expanded (⤢), the checklist stays open as a rail on the right.</p>
+<div style="display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start">
+  <div><div class="eyebrow" style="margin-bottom:6px">Hover · option A, scope grew 7/15</div>
+    <div style="position:relative;width:300px;height:400px" id="hoverDemo"></div></div>
+  <div style="flex:1;min-width:300px"><div class="eyebrow" style="margin-bottom:6px">Expanded tile · option A</div>
+    <div class="expanded" id="expDemo"></div></div>
+</div>
+
+<h2>4 · Side by side</h2>
+<div class="tablewrap"><table class="cmp">
+<tr><th>Option</th><th>Reads at 5x3</th><th>Moving backwards</th><th>Fights red/yellow?</th><th>Big plans (50 items)</th><th>Cost to build</th></tr>
+<tr><td><b>A · thin bar</b> 4pt strip under the title + count</td><td>Yes, the bar is full width</td><td>Bar shrinks, a tick marks the old end + "+3" tag</td><td>No, the title bar is unchanged</td><td>Fine, a bar scales</td><td>Smallest: one Rectangle under the header</td></tr>
+<tr><td><b>B · pips</b> one square per item</td><td>Up to ~15 items, then pips merge</td><td>New pips appear dashed, so it's very clear</td><td>No</td><td>Poor: past ~15 items each pip stands for several items</td><td>Small</td></tr>
+<tr><td><b>C · ring</b> 14pt ring after the badge</td><td>Yes, but you can't tell 40% from 60% at a glance</td><td>The ring shrinks; easy to miss</td><td>No</td><td>Fine</td><td>Small (a Circle trim)</td></tr>
+<tr><td><b>D · bar fills</b> the title bar turns green left to right</td><td>Best, readable from across the room</td><td>Green shrinks, a tick marks the old end</td><td>Yes: a fourth title colour next to ink, red and yellow</td><td>Fine</td><td>Small, but it touches every title colour rule</td></tr>
+</table></div>
+<p class="prose small" style="margin-top:1rem">The same rules apply to every option. No plan means no bar and the path line stays, so nothing changes for old teams. NEEDS YOU keeps the red title bar, and progress is drawn in red on top of it. Done (12/12) turns green, and the step line says "plan done".</p>
+</div>
+
+<script>
+const PLAN = ["Pull main, read CLAUDE.md","Find the upload handler","Write plan to log","Add CSV parser","Handle BOM and ; separator","Batch insert + dedupe","Auth check on write","Unit tests for parser","Run the pre-PR checklist","Fresh reviewer pass","Open PR","Jira comment with proof"];
+const EXTRA = ["Fix review: empty file","Fix review: 10k rows","Re-run pre-PR"];
+// state: [done, total, red, label, note]
+const STATES = {
+  start:  {done:0, total:12, label:"WORKING", cap:"just started 0/12"},
+  mid:    {done:7, total:12, label:"WORKING", cap:"mid 7/12"},
+  grew:   {done:7, total:15, label:"WORKING", cap:"scope grew 7/15", ghost:7/12, plus:3},
+  done:   {done:12,total:12, label:"IDLE",    cap:"done 12/12"},
+  red:    {done:9, total:12, label:"NEEDS YOU", red:true, cap:"needs you 9/12"},
+  none:   {done:0, total:0,  label:"WORKING", cap:"no plan yet"},
+  warn:   {done:7, total:12, label:"WORKING", warn:true, cap:"approve all 7/12"},
+};
+const items = s => (s.total > 12 ? PLAN.concat(EXTRA) : PLAN).slice(0, s.total);
+const esc = t => t.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+function stepLine(s, path) {
+  if (!s.total) return esc(path);
+  if (s.done >= s.total) return "<b>✓ plan done</b> · " + esc(path);
+  if (s.red) return "<b>■ waiting on you</b> · " + esc(items(s)[s.done]);
+  return "<b>▸ " + (s.done + 1) + ".</b> " + esc(items(s)[s.done]);
+}
+
+function ring(s, color) {
+  const r = 5.5, c = 2 * Math.PI * r, f = s.done / s.total;
+  const done = s.done >= s.total;
+  return `<svg class="ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="${r}" fill="${done ? color : 'none'}" stroke="${color}" stroke-opacity="${done?1:.3}" stroke-width="2.5"/>
+    ${done ? `<path d="M5 8.2l2 2 4-4.2" fill="none" stroke="${s.warn ? "var(--warn)" : "var(--ink)"}" stroke-width="2"/>` :
+    `<circle cx="8" cy="8" r="${r}" fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 8 8)"/>`}</svg>`;
+}
+
+function popover(s, name, path) {
+  if (!s.total) return `<div class="pop"><h4><span>${esc(name)}</span><span>no plan</span></h4><div class="small">No <code>## Plan</code> in the log yet.</div><div class="foot2">${esc(path)}</div></div>`;
+  const li = items(s).map((t, i) => {
+    const cls = [i < s.done ? "x" : "", i === s.done ? "cur" : "", i >= 12 ? "new" : ""].join(" ");
+    return `<li class="${cls}">${i < s.done ? "[x]" : "[ ]"} ${esc(t)}</li>`;
+  }).join("");
+  const pct = Math.round(100 * s.done / s.total);
+  return `<div class="pop"><h4><span>PLAN ${s.done}/${s.total}</span><span>${pct}%</span></h4><ul>${li}</ul>
+    <div class="foot2">${s.plus ? `+${s.plus} added 14:02 · ` : ""}last tick 3m ago<br>${esc(path)}</div></div>`;
+}
+
+function tile(opt, s, i, name, narrow, extraCls = "", termLines = 3, tiny = false) {
+  const path = "~/code/demo-app · " + name;
+  const red = !!s.red, done = s.total && s.done >= s.total;
+  const p = s.total ? (100 * s.done / s.total) : 0;
+  const hasPlan = s.total > 0;
+  const cnt = hasPlan ? `${chipHTML(opt, s, p)}${s.plus ? `<span class="plus">+${s.plus}</span>` : ""}` : "";
+  const rg = opt === "C" && hasPlan ? ring(s, s.warn ? "var(--ink)" : "var(--paper)") : "";
+  const ghostD = opt === "D" && s.ghost ? `<span class="ghostD" style="left:${s.ghost*100}%"></span>` : "";
+  // 5x3: the count moves up next to the name (no +3 there; the ghost tick shows growth), so line 2 stays as today
+  const cnt1 = hasPlan ? `<span class="sp"></span>${chipHTML(opt, s, p)}` : "";
+  const ctl = extraCls.includes("focused") ? "≡▣×" : "≡⤢×";
+  name = (s.warn ? "⚠ " : "") + name;
+  let tb;
+  if (narrow) {
+    tb = `<div class="tb"><div class="row"><span class="badge">${i}</span><span class="name">${esc(name)}</span>${tiny ? cnt1 : ""}</div>
+      <div class="row">${rg}${tiny ? "" : cnt}${tiny ? "" : `<span class="meta2">${hasPlan ? " · " : ""}opus · 2 agents</span>`}<span class="sp"></span><span class="lbl">${s.label}</span><span class="ctl">${ctl}</span></div>${ghostD}${popover(s, name, path)}</div>`;
+  } else {
+    tb = `<div class="tb"><span class="badge">${i}</span>${rg}<span class="name">${esc(name)}<span class="meta"> · opus · 2 agents</span></span>${cnt}<span class="sp"></span><span class="lbl">${s.label}</span><span class="ctl">${ctl}</span>${ghostD}${popover(s, name, path)}</div>`;
+  }
+  let strip = "";
+  if (opt === "A" && hasPlan) strip = `<div class="barA"><i style="width:${p}%"></i>${s.ghost ? `<span class="ghost" style="width:${s.ghost*100}%"></span>` : ""}</div>`;
+  if (opt === "A2" && hasPlan) strip = `<div class="barA g"><i style="width:${p}%"></i>${s.ghost ? `<span class="ghost" style="width:${s.ghost*100}%"></span>` : ""}</div>`;
+  if (opt === "A4" && hasPlan) strip = `<div class="barA4"><i style="width:${p}%"></i>${s.ghost ? `<span class="gh" style="width:${s.ghost*100}%"></span>` : ""}</div>`;
+  if (opt === "B" && hasPlan) strip = `<div class="pips">${items(s).map((_, k) => `<i class="${k < s.done ? "on" : k === s.done && !red ? "cur" : ""} ${k >= 12 ? "new" : ""}"></i>`).join("")}</div>`;
+  const cls = ["tile", narrow ? "narrow" : "", red ? "red" : "", done ? "done" : "", opt === "D" && hasPlan ? "fillD" : "", s.warn && !red ? "warn" : "", opt === "A6" && hasPlan ? "tint6" : "", extraCls].join(" ");
+  const term = ["<span class='d'>⏺</span> Read(MatrixView.swift)", "<span class='d'>⏺</span> Edit index.html (+42 −6)", "<span class='d'>⎿</span> saved, preview reloaded", "<span class='d'>⏺</span> Bash(curl -s …/api/peek)", "<span class='d'>✻</span> Thinking…"].slice(0, termLines).join("<br>");
+  return `<div class="${cls}" style="--p:${p}%">${opt === "A3" && hasPlan ? `<div class="topA3"><i style="width:${p}%"></i>${s.ghost ? `<span class="gh" style="left:0;width:${s.ghost*100}%"></span>` : ""}</div>` : ""}${tb}${s.warn ? '<div class="tape"></div>' : ""}${strip}<div class="sub">${stepLine(s, path)}</div>
+    <div class="term">${term}</div><div class="foot"><span>${12 + i * 7}m · $${(0.4 + i * 0.37).toFixed(2)}</span><span class="sp"></span>${tiny ? "" : s.warn ? "<b>APPROVE ALL</b>" : "<span>approve all</span>"}</div></div>`;
+}
+
+const TEAMS22 = [["boss-progress-mock","mid"],["dashboard-pr40","grew"],["email-watch","red"],["mascot-anim","warn"]];
+const TEAMS53 = [["progress-mock","mid"],["dashboard-pr40","grew"],["email-watch","red"],["mascot","none"],["api-qa","start"],
+  ["jira-sweep","done"],["release-notes","mid"],["tidy","start"],["gcloud-cost","grew"],["leaderboard","mid"],
+  ["palette-dark","done"],["usage-scan","warn"],["answer-sheet","mid"],["preflight","start"],["onboarding","red"]];
+
+let OPT = "A";
+function render() {
+  document.getElementById("m22").innerHTML = TEAMS22.map(([n, st], k) => tile(OPT, STATES[st], k + 1, n, true, "", 12)).join("");
+  document.getElementById("m53").innerHTML = TEAMS53.map(([n, st], k) => tile(OPT, STATES[st], k + 1, n, true, "", 8, true)).join("");
+}
+document.querySelectorAll(".picker:not(#pick2):not(#pick3) button").forEach(b => b.addEventListener("click", () => {
+  OPT = b.dataset.opt;
+  document.querySelectorAll(".picker:not(#pick2):not(#pick3) button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+}));
+render();
+
+const NAMES = {A:"A · thin bar + count", B:"B · segmented pips", C:"C · ring", D:"D · title bar fills"};
+document.getElementById("sheets").innerHTML = Object.keys(NAMES).map(o => `
+  <h3>${NAMES[o]}</h3>
+  <div class="sheet">${Object.values(STATES).map((s, k) => `<div class="cell"><div class="cap">${s.cap}</div>${tile(o, s, k + 1, "dashboard-pr40", true, "", 2)}</div>`).join("")}</div>
+  <div class="sheet narrow" style="margin-top:12px">${Object.values(STATES).map((s, k) => `<div class="cell"><div class="cap">${s.total ? s.cap.split(" ").slice(-1) : "no plan"}</div>${tile(o, s, k + 1, "dashboard-pr40", true, "", 2, true)}</div>`).join("")}</div>`).join("");
+
+// ---- round 2
+const N2 = {A2:"A2 · green bar under the title", A3:"A3 · green line on the tile's top edge", A4:"A4 · title bar underline fills green", A5:"A5 · green fill inside the count chip", A6:"A6 · soft green tint in the title bar"};
+const S2 = ["start","mid","grew","done","red","warn"].map(k => STATES[k]);
+const T22b = [["boss-progress-mock","mid"],["dashboard-pr40","grew"],["email-watch","red"],["mascot-anim","warn"]];
+const T53b = [["progress-mock","mid"],["dashboard-pr40","grew"],["email-watch","red"],["mascot","warn"],["api-qa","start"],
+  ["jira-sweep","done"],["release-notes","mid"],["tidy","start"],["gcloud-cost","grew"],["leaderboard","mid"],
+  ["palette-dark","done"],["usage-scan","none"],["answer-sheet","mid"],["preflight","start"],["onboarding","red"]];
+let OPT2 = "A2";
+function render2() {
+  document.getElementById("m22b").innerHTML = T22b.map(([n, st], k) => tile(OPT2, STATES[st], k + 1, n, true, "", 12)).join("");
+  document.getElementById("m53b").innerHTML = T53b.map(([n, st], k) => tile(OPT2, STATES[st], k + 1, n, true, "", 8, true)).join("");
+}
+document.querySelectorAll("#pick2 button").forEach(b => b.addEventListener("click", () => {
+  OPT2 = b.dataset.opt;
+  document.querySelectorAll("#pick2 button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render2();
+}));
+render2();
+document.getElementById("sheets2").innerHTML = Object.keys(N2).map(o => `
+  <h3>${N2[o]}</h3>
+  <div class="sheet">${S2.map((s, k) => `<div class="cell"><div class="cap">${s.cap}</div>${tile(o, s, k + 1, "dashboard-pr40", true, "", 2)}</div>`).join("")}</div>
+  <div class="sheet narrow" style="margin-top:12px">${S2.map((s, k) => `<div class="cell"><div class="cap">${s.cap.split(" ").slice(-1)}</div>${tile(o, s, k + 1, "dashboard-pr40", true, "", 2, true)}</div>`).join("")}</div>`).join("");
+
+// ---- round 3: A5 chip colours on red and yellow bars. Ink row = A5 as it is today.
+const BAR = {ink:"#141413", red:"#D7261E", warn:"#F2C230"};
+const INKREF = {bg:"transparent", fg:"#F1EAD8", bd:"#F1EAD8", fill:"#537E51", ffg:"#F1EAD8"}; // A5 today: rgba(125,196,122,.6) over ink = #537E51
+const PAPER = "#F1EAD8", INK = "#141413";
+const R3 = {
+  R1: {name:"Paper chip, ink fill", red:{bg:PAPER, fg:INK, bd:PAPER, fill:INK, ffg:PAPER}, warn:{bg:PAPER, fg:INK, bd:PAPER, fill:INK, ffg:PAPER}},
+  R2: {name:"Outline, darker shade of the bar", red:{bg:"transparent", fg:PAPER, bd:PAPER, fill:"#8A1A14", ffg:PAPER}, warn:{bg:"transparent", fg:INK, bd:INK, fill:"#B88A0A", ffg:INK}},
+  R3: {name:"White chip, fill in the bar colour", red:{bg:"#FFFFFF", fg:INK, bd:"#FFFFFF", fill:"#D7261E", ffg:"#FFFFFF"}, warn:{bg:"#FFFFFF", fg:INK, bd:"#FFFFFF", fill:"#F2C230", ffg:INK}},
+  R4: {name:"Ink chip, paper fill", red:{bg:INK, fg:PAPER, bd:INK, fill:PAPER, ffg:INK}, warn:{bg:INK, fg:PAPER, bd:INK, fill:PAPER, ffg:INK}},
+  R5: {name:"Plain count, no chip on coloured bars", red:{plain:true, fg:PAPER}, warn:{plain:true, fg:INK}},
+  R6: {name:"Green kept, ink chip + paper halo", red:{bg:INK, fg:PAPER, bd:INK, fill:"#7DC47A", ffg:INK, halo:PAPER}, warn:{bg:INK, fg:PAPER, bd:INK, fill:"#7DC47A", ffg:INK, halo:PAPER}},
+};
+const barOf = s => s.red ? "red" : s.warn ? "warn" : "ink";
+const specOf = (opt, s) => barOf(s) === "ink" ? INKREF : R3[opt][barOf(s)];
+function chipHTML(opt, s, p) {
+  const t = `${s.done}/${s.total}`;
+  if (!opt.startsWith("R") || !R3[opt]) return `<span class="cnt${opt === "A5" ? " chip" : ""}">${t}</span>`;
+  const c = specOf(opt, s);
+  if (c.plain) return `<span class="cnt" style="color:${c.fg}">${t}</span>`;
+  return `<span class="cnt chip3" style="--bg:${c.bg};--fg:${c.fg};--bd:${c.bd};--fill:${c.fill};--ffg:${c.ffg};--halo:${c.halo || "transparent"}">${t}<span class="ov" aria-hidden="true" style="clip-path:inset(0 ${100 - p}% 0 0)">${t}</span></span>`;
+}
+// WCAG 2 contrast
+const lum = h => { const v = [1,3,5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126*v[0] + .7152*v[1] + .0722*v[2]; };
+const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+function crRow(label, c, bar) {
+  const solid = h => h === "transparent" ? bar : h;
+  const cell = (v, min) => v == null ? "<td>n/a</td>" : `<td class="${v < min ? "low" : ""}">${v.toFixed(1)}</td>`;
+  if (c.plain) return `<tr><td>${label}</td>${cell(null)}${cell(cr(c.fg, bar), 4.5)}${cell(null)}${cell(null)}</tr>`;
+  const edge = c.halo || (c.bd !== "transparent" ? c.bd : solid(c.bg));
+  return `<tr><td>${label}</td>${cell(cr(c.ffg, c.fill), 4.5)}${cell(cr(c.fg, solid(c.bg)), 4.5)}${cell(cr(c.fill, solid(c.bg)), 3)}${cell(cr(edge, bar), 3)}</tr>`;
+}
+const S3 = ["start","mid","grew","done"];
+const C3 = {start:"0/12", mid:"7/12", grew:"7/15", done:"12/12"};
+const BARS3 = [["ink", {}, "Ink · today's A5 (reference)"], ["red", {red:true, label:"NEEDS YOU"}, "Red · needs you"], ["warn", {warn:true}, "Yellow · approve all"]];
+const st3 = (k, extra) => Object.assign({}, STATES[k], extra);
+function grid3(o, narrow) {
+  let h = `<div class="r3grid ${narrow ? "n" : "w"}"><div class="colhd eyebrow">${narrow ? "5x3 width · 122pt" : "2x2 width · 300pt"} · 0/12 · 7/12 · 7/15 · 12/12</div>`;
+  BARS3.forEach(([b, extra, lab], r) => {
+    h += `<div class="rowlab">${lab}</div>` + S3.map((k, j) => `<div class="cell">${tile(o, st3(k, extra), r * 4 + j + 1, "dashboard-pr40", true, "", 0, narrow)}</div>`).join("");
+  });
+  return h + "</div>";
+}
+document.getElementById("sheets3").innerHTML = Object.keys(R3).map((o, n) => `
+  <h3>${o} · ${R3[o].name}</h3>
+  <div class="r3sheet">${grid3(o, false)}${grid3(o, true)}</div>
+  <div class="tablewrap"><table class="cr"><tr><th>Bar</th><th>Text on fill</th><th>Text on empty</th><th>Fill vs empty</th><th>Chip edge vs bar</th></tr>
+  ${crRow("Ink (today)", INKREF, BAR.ink)}${crRow("Red", R3[o].red, BAR.red)}${crRow("Yellow", R3[o].warn, BAR.warn)}</table></div>`).join("");
+let OPT3 = "R4";
+document.getElementById("pick3").innerHTML = Object.keys(R3).map(o => `<button data-opt="${o}" aria-pressed="${o === OPT3}">${o} · ${R3[o].name}</button>`).join("");
+function render3() {
+  document.getElementById("m22c").innerHTML = T22b.map(([n, st], k) => tile(OPT3, STATES[st], k + 1, n, true, "", 12)).join("");
+  document.getElementById("m53c").innerHTML = T53b.map(([n, st], k) => tile(OPT3, STATES[st], k + 1, n, true, "", 8, true)).join("");
+}
+document.querySelectorAll("#pick3 button").forEach(b => b.addEventListener("click", () => {
+  OPT3 = b.dataset.opt;
+  document.querySelectorAll("#pick3 button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  render3();
+}));
+render3();
+document.getElementById("rec3").innerHTML = `<b>Recommendation: R4, an ink chip with a paper fill on red and yellow bars.</b> On ink bars the chip stays as today's green A5. R4 reads the same on both alarm colours: an ink chip filling with paper, and the text flips from paper to ink at the fill edge, at 15:1 on both parts. It adds no colour, so red and yellow stay the only alarms. It also matches the boxed index badge on the left. The chip edge is 3.7:1 against red and 11:1 against yellow.<br><br>Runner-up: <b>R6</b> (the same ink chip, but the green fill is kept and a paper halo is added) if you want the green on every bar. It puts green next to red, which round 2 avoided. Weak ones: R1, R3 and R2 on yellow (the paper or white chip blends into yellow, and the fill is under 2:1 against the empty part).`;
+
+// hover demo: an always-open popover
+document.getElementById("hoverDemo").innerHTML = tile("A", STATES.grew, 2, "dashboard-pr40", true, "", 12).replace('class="pop"', 'class="pop show"');
+document.getElementById("hoverDemo").firstElementChild.style.height = "100%";
+// expanded demo: tile + checklist rail
+const g = STATES.grew;
+document.getElementById("expDemo").innerHTML = tile("A", g, 2, "dashboard-pr40", false, "focused", 5) +
+  `<div class="rail"><h4>Plan ${g.done}/${g.total} · ${Math.round(100*g.done/g.total)}%</h4><ul>${items(g).map((t, k) =>
+  `<li class="${k < g.done ? "x" : ""} ${k === g.done ? "cur" : ""}">${k < g.done ? "[x]" : "[ ]"} ${esc(t)}${k >= 12 ? " <b>new</b>" : ""}</li>`).join("")}</ul>
+  <p class="small" style="margin-top:8px;font-size:11px">+3 added 14:02 · from Logs/dashboard-pr40.md</p></div>`;
+</script>
+</body>
+</html>

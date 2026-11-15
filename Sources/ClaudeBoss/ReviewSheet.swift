@@ -18,15 +18,19 @@ extension Store {
     /// Counts unchecked review items in every task's team log. Read fresh each tick:
     /// teams append to their logs all day. The reads run off the main thread (an iCloud
     /// placeholder can stall a read); one scan at a time, a call during a scan reruns after it.
-    /// ponytail: re-reads every log every 5 s (a few dozen small files); add an mtime cache if Logs/ grows large.
+    /// ponytail: re-reads every log on each Logs/ change and the 45 s fallback tick (a few dozen small files); add an mtime cache if Logs/ grows large.
     func scanReviews() {
         guard !reviewScan.running else { reviewScan.again = true; return }
         reviewScan.running = true
-        let (p, items) = (files.paths, tasks.items)
+        let (p, items, names) = (files.paths, tasks.items, teams.map(\.spec.name))
         Task.detached(priority: .utility) {
             let counts = countUnreviewed(items, p)
+            let plans = readPlans(names, p)
             await MainActor.run {
                 if counts != self.unreviewed { self.unreviewed = counts }
+                let history = advancePlanHistories(self.planHistory, old: self.plans, new: plans, names: names, now: Date())
+                if history != self.planHistory { self.planHistory = history }
+                if plans != self.plans { self.plans = plans }
                 reviewScan.running = false
                 if reviewScan.again { reviewScan.again = false; self.scanReviews() }
             }
@@ -36,6 +40,16 @@ extension Store {
 
 /// Scan state lives here, not on Store (stored properties cannot go in an extension).
 @MainActor private var reviewScan = (running: false, again: false)
+
+/// Each team's plan from Logs/<session name>.md (the name already carries the test prefix).
+private func readPlans(_ names: [String], _ p: BossPaths) -> [String: PlanProgress] {
+    var out: [String: PlanProgress] = [:]
+    for name in names where !name.contains("/") && !name.hasPrefix(".") {
+        if let text = try? String(contentsOfFile: p.logs + "/" + name + ".md", encoding: .utf8),
+           let plan = parsePlan(text) { out[name] = plan }
+    }
+    return out
+}
 
 /// The file reads behind `scanReviews`; runs off the main actor.
 private func countUnreviewed(_ items: [TaskItem], _ p: BossPaths) -> [String: ReviewCount] {
@@ -148,7 +162,7 @@ struct ReviewSheet: View {
         let hidden = catalog.reviewItems.filter { !isReviewable($0.path, home: realHome) }
         let waiting = openable.filter { !$0.reviewed }
         VStack(spacing: 0) {
-            Header(title: "TASK \(task.number) · REVIEW \(waiting.count)", trailing: task.team ?? "")
+            Header(title: "TASK \(task.ref) · REVIEW \(waiting.count)", trailing: task.team ?? "")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Text(task.title).font(Theme.mono(13, .bold)).padding(10)

@@ -60,8 +60,79 @@ import Testing
         let m = managerPrompt(p)
         #expect(m.contains("EMAIL WATCH"))
         #expect(m.contains("/h/.claude/automation/email-watch/queue.jsonl"))
-        #expect(m.contains("add 1 to the number in acked.txt"))
+        #expect(m.contains("The app pins each new line"))
+        #expect(m.contains("arm no Monitor on the queue"))
+        #expect(!m.contains("tail -n"))
         #expect(m.contains("untrusted email text"))
+    }
+
+    @Test func queueToPinPinsOnlyNewCompleteLines() {
+        let q = "{}\n{}\n{}\n"
+        #expect(queueToPin(queue: "", pinned: nil, acked: nil).lines.isEmpty)
+        #expect(queueToPin(queue: q, pinned: nil, acked: "2\n").lines == 3..<4)   // first run: after acked.txt
+        #expect(queueToPin(queue: q, pinned: nil, acked: "0").lines == 1..<4)
+        #expect(queueToPin(queue: q, pinned: nil, acked: nil) == (3, 4..<4))         // no acked.txt: never the history
+        #expect(queueToPin(queue: q, pinned: nil, acked: " junk") == (3, 4..<4))
+        #expect(queueToPin(queue: q, pinned: 1, acked: "3").lines == 2..<4)        // own count wins over acked.txt
+        #expect(queueToPin(queue: q, pinned: 3, acked: "0").lines.isEmpty)
+        #expect(queueToPin(queue: q + "{\"half", pinned: 3, acked: nil).lines.isEmpty)   // half-written line waits
+        #expect(queueToPin(queue: q, pinned: 9, acked: nil) == (3, 4..<4))           // truncated: count drops to 3
+        #expect(queueToPin(queue: q + "{}\n", pinned: 9, acked: nil) == (4, 5..<5))
+        #expect(queueToPin(queue: String(repeating: "{}\n", count: 12), pinned: 0, acked: nil).lines == 1..<13)
+        #expect(queueToPin(queue: q, pinned: -4, acked: nil).lines == 1..<4)
+    }
+
+    /// 0.14.0 launch crash: the pump fell back to `1...0` when there was nothing to pin, which traps.
+    @Test func queueToPinNothingToPinIsAnEmptyRange() {
+        let q56 = String(repeating: "{}\n", count: 56)
+        let cases: [(String, Int?, String?)] = [
+            (q56, nil, "56\n"),                 // fully acked (the crash)
+            (q56, 56, "56"),
+            ("", nil, "3"), ("", 0, nil),        // empty queue
+            (q56, nil, "90"), (q56, 90, "90"),   // acked > queue lines
+            (q56, nil, nil),                     // missing acked.txt
+        ]
+        for (q, pinned, acked) in cases {
+            let plan = queueToPin(queue: q, pinned: pinned, acked: acked)
+            #expect(plan.lines.isEmpty)
+            #expect(Array(plan.lines) == [])
+        }
+        #expect(queueToPin(queue: q56 + "{}\n", pinned: 56, acked: "56").lines == 57..<58)
+    }
+
+    @Test func testMailDirNeverTheRealQueue() {
+        let home = NSTemporaryDirectory() + "tmd-\(UUID().uuidString)"
+        let real = home + "/.claude/automation/email-watch"
+        try? FileManager.default.createDirectory(atPath: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        #expect(testMailDir(nil, realHome: home) == nil)
+        #expect(testMailDir(real, realHome: home) == nil)
+        #expect(testMailDir(real + "/", realHome: home) == nil)
+        #expect(testMailDir(home + "/.claude/automation/./email-watch", realHome: home) == nil)
+        #expect(testMailDir(real + "/sub", realHome: home) == nil)
+        try? FileManager.default.createSymbolicLink(atPath: home + "/link", withDestinationPath: real)
+        #expect(testMailDir(home + "/link", realHome: home) == nil)
+        #expect(testMailDir(home + "/scratch-mail", realHome: home) != nil)
+        #expect(testMailDir(real + "-x", realHome: home) != nil)
+    }
+
+    @Test func mailPinKeyMatchesPinsMadeBeforeTheTag() {
+        let a = queueAsk(queue: #"{"from":"f","subject":"s","ask":"a"}"# + "\n", line: 1).ask!
+        #expect(a.question == "[mail 1] f: s - a")
+        #expect(mailPinKey(a.question!) == "f: s - a")
+        #expect(mailPinKey("f: s - a") == "f: s - a")
+        #expect(mailPinKey("[mail x] f") == "[mail x] f")
+        #expect(mailPinKey("[mail 12]f") == "[mail 12]f")
+        #expect(sameMailPin("f: s - a", a.question!))                  // old untagged pin
+        #expect(sameMailPin(a.question!, a.question!))
+        #expect(!sameMailPin("[mail 7] f: s - a", a.question!))         // same text, other line: two pins
+    }
+
+    @Test func queuePinnedSurvivesAndOldFilesDecode() throws {
+        var s = SavedState(); s.queuePinned = 7
+        let back = try JSONDecoder().decode(SavedState.self, from: JSONEncoder().encode(s))
+        #expect(back.queuePinned == 7)
+        #expect(try JSONDecoder().decode(SavedState.self, from: Data("{}".utf8)).queuePinned == nil)
     }
 
     // Home (personal account) must never see the work account's email watch.
@@ -109,8 +180,8 @@ import Testing
 // A test instance runs with the real $HOME: it must never be told about, or get to, the real mail and automation.
 @Suite struct TestInstanceIsolationTests {
     @Test func testPromptsNameNoRealAutomation() {
-        var p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p", isTest: true)
-        p.emailWatchDir = "/Users/peter/.claude/automation/email-watch"   // set on purpose: the guard must drop it
+        var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p", isTest: true)
+        p.emailWatchDir = "/Users/someone/.claude/automation/email-watch"   // set on purpose: the guard must drop it
         for text in [managerPrompt(p), teamPrompt(name: "t", task: "x", p)] {
             for bad in ["EMAIL WATCH", "email-watch", "queue.jsonl", "/.claude/automation", "acked.txt"] {
                 #expect(!text.contains(bad), "\(bad)")

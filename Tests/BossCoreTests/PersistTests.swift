@@ -180,3 +180,25 @@ func corruptStateIsMovedAsideWithANotice(_ text: String) throws {
     s.dayClosed = true
     #expect(!s.hasSessionsToResume)   // FINISH: a fresh day resumes nothing anyway
 }
+
+@Test func carriedAutoRecoverLinesSurviveAQuit() throws {
+    let f = try stateFile(Data("{}".utf8))
+    #expect(f.load().state.carried.isEmpty)   // files before 0.13.66 have no key
+    var s = SavedState()
+    s.carried = ["[BOSS] AUTO-RECOVER: team docs is still idle on an open task after a nudge."]
+    try f.save(s)
+    let back = f.load().state
+    #expect(back.carried == s.carried)
+    #expect(back.extra["carried"] == nil)   // a known key, not kept as unknown
+}
+
+@Test func teamCarriedLinesSurviveAQuit() throws {
+    let f = try stateFile(Data("{}".utf8))
+    #expect(f.load().state.teamCarried.isEmpty)   // older files have no key
+    var s = SavedState()
+    s.teamCarried = ["sid-1": ["[BOSS] REVIEW COMMENT from Sam on /x.md: redo"]]
+    try f.save(s)
+    let back = f.load().state
+    #expect(back.teamCarried == s.teamCarried)
+    #expect(back.extra["teamCarried"] == nil)
+}

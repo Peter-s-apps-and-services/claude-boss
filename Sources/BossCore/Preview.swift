@@ -2,11 +2,11 @@ import Foundation
 import Network
 
 /// Live design preview (Q224): the review folder (`~/Downloads/claude-review`) served read-only at
-/// a fixed URL, so Peter opens a design once in Chrome and that same tab reloads itself on every
+/// a fixed URL, so the user opens a design once in Chrome and that same tab reloads itself on every
 /// save. `http://127.0.0.1:<previewPort>/<team>/<file>`. Teams never `open` it again.
-/// A test instance gets its own port, so it never answers Peter's tab.
+/// A test instance gets its own port, so it never answers the user's tab.
 public func previewPort(isTest: Bool) -> UInt16 { isTest ? 47556 : 47555 }
-public func previewURL(team: String, isTest: Bool) -> String { "http://127.0.0.1:\(previewPort(isTest: isTest))/\(team)/" }
+public func previewURL(team: String, port: UInt16) -> String { "http://127.0.0.1:\(port)/\(team)/" }
 
 /// Polls the team folder's version once a second and reloads when it differs from `version`,
 /// the one taken before the page was read (a save during the load still reloads).

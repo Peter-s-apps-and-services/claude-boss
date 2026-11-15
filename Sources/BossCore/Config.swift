@@ -19,12 +19,16 @@ public struct UserConfig: Codable, Equatable, Sendable {
     public var autoTrust = false
     /// Show GCLOUD AUTH and check gcloud credentials every 10 min. Opt-in in setup.
     public var gcloud = false
+    /// Nudge, then restart, a team stuck on an open task (Store.checkRecover). On by default.
+    public var autoRecover = true
+    /// Global skills hidden inside Boss sessions only (skillOverrides "off"); the user's normal sessions keep them.
+    public var hiddenSkills: [String] = []
     /// Keys this version does not know: SETTINGS writes them back unchanged.
     public var extra: [String: JSONValue] = [:]
 
     public init(name: String = "", workspace: String = "", projectsDir: String = "",
-                notesRoot: String? = nil, blockedDirs: [String] = [], autoTrust: Bool = false, gcloud: Bool = false,
-                approveAllMinutes: Int = 60,
+                notesRoot: String? = nil, blockedDirs: [String] = [], autoTrust: Bool = false, gcloud: Bool = false, autoRecover: Bool = true,
+                approveAllMinutes: Int = 60, hiddenSkills: [String] = [],
                 extra: [String: JSONValue] = [:]) {
         self.name = name
         self.workspace = workspace
@@ -33,11 +37,13 @@ public struct UserConfig: Codable, Equatable, Sendable {
         self.blockedDirs = blockedDirs
         self.autoTrust = autoTrust
         self.gcloud = gcloud
+        self.autoRecover = autoRecover
         self.approveAllMinutes = approveAllMinutes
+        self.hiddenSkills = hiddenSkills
         self.extra = extra
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case name, workspace, projectsDir, notesRoot, blockedDirs, autoTrust, gcloud, approveAllMinutes }
+    private enum CodingKeys: String, CodingKey, CaseIterable { case name, workspace, projectsDir, notesRoot, blockedDirs, autoTrust, gcloud, autoRecover, approveAllMinutes, hiddenSkills }
 
     /// Every field optional on read, like SavedState: a partial file still prefills the sheet.
     public init(from decoder: Decoder) throws {
@@ -53,6 +59,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         // A config saved before these were opt-in had both on: keep that behavior.
         autoTrust = try c.decodeIfPresent(Bool.self, forKey: .autoTrust) ?? true
         gcloud = try c.decodeIfPresent(Bool.self, forKey: .gcloud) ?? true
+        autoRecover = try c.decodeIfPresent(Bool.self, forKey: .autoRecover) ?? true
+        hiddenSkills = (try? c.decodeIfPresent([String].self, forKey: .hiddenSkills)).flatMap { $0 } ?? []
         let known = Set(CodingKeys.allCases.map(\.rawValue))
         extra = try [String: JSONValue](from: decoder).filter { !known.contains($0.key) }
     }
@@ -69,6 +77,8 @@ public struct UserConfig: Codable, Equatable, Sendable {
         try c.encode(approveAllMinutes, forKey: .approveAllMinutes)
         try c.encode(autoTrust, forKey: .autoTrust)
         try c.encode(gcloud, forKey: .gcloud)
+        try c.encode(autoRecover, forKey: .autoRecover)
+        if !hiddenSkills.isEmpty { try c.encode(hiddenSkills, forKey: .hiddenSkills) }
     }
 
     /// Trimmed, `~` expanded and standardized against `home`.
@@ -82,8 +92,9 @@ public struct UserConfig: Codable, Equatable, Sendable {
                        let p = expandPath(d, home: home)
                        return p.isEmpty ? nil : p.hasPrefix("/") ? p : expandPath(home + "/" + p, home: home)
                    },
-                   autoTrust: autoTrust, gcloud: gcloud,
+                   autoTrust: autoTrust, gcloud: gcloud, autoRecover: autoRecover,
                    approveAllMinutes: approveAllMinutes,
+                   hiddenSkills: parseSkillNames(hiddenSkills.joined(separator: " ")),
                    extra: extra)
     }
 
@@ -172,4 +183,14 @@ public func starterTasks(name: String, starter: [String] = []) -> String {
     The manager keeps this current. Add tasks here or tell the manager.
 
     """ + extra
+}
+
+/// Skill names from free text (spaces, commas or new lines), deduplicated in order.
+/// Only plain names: a slash or a leading dot could never name a skill folder, and a colon is a plugin's
+/// skill (boss:plan): hiding Boss's own would break every team prompt.
+public func parseSkillNames(_ text: String) -> [String] {
+    var out: [String] = []
+    for w in text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+    where !w.contains("/") && !w.contains(":") && !w.hasPrefix(".") && !out.contains(w) { out.append(w) }
+    return out
 }

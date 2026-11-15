@@ -13,8 +13,30 @@ final class Store {
     var teams: [Session] = [] { didSet { applyFonts() } }
     var tasks = TaskParse()
     var filter: TaskFilter = .all
-    /// Unchecked "For Peter to review" items per team, from the team logs (Store+Review).
+    /// Unchecked "For <user> to review" items per team, from the team logs (Store+Review).
     var unreviewed: [String: ReviewCount] = [:]
+    /// Each live team's `## Plan` checklist, by session name (absent: no plan yet, no bar).
+    var plans: [String: PlanProgress] = [:]
+    /// What each plan looked like when first seen, and its latest growth (new tags, +N, ghost tick).
+    var planHistory: [String: PlanHistory] = [:]
+    /// The tile whose plan checklist popover is open (title bar hovered).
+    var planHover: ObjectIdentifier?
+    /// The open popover was clicked open (name or chip): hover-out and other tiles leave it alone.
+    var planPinned = false
+    /// "✓ N done" unfolded in the plan checklists (popover and rail).
+    var planDoneOpen = false
+    /// Esc in the main window: collapses the tile and closes the plan popover.
+    func escapeKey() { focused = nil; planHover = nil; planPinned = false }
+    /// Name or chip click pins the checklist open; without a plan (or expanded) it expands as before.
+    func pinPlan(_ s: Session) {
+        if plans[s.spec.name] != nil, focused !== s {
+            let me = ObjectIdentifier(s)
+            planHover = me; planPinned = true
+            // The mouse-down already counted as a click outside the hover popover; its close lands after this.
+            DispatchQueue.main.async { self.planHover = me; self.planPinned = true }
+        }
+        else { planHover = nil; focused = focused === s ? nil : s }
+    }
     var usage = UsageLedger(dayStart: Calendar.current.startOfDay(for: Date()))
     /// Leaderboard breakdown tab, remembered per user.
     var usageGroup = UserDefaults.standard.string(forKey: "usageGroup").flatMap(UsageGroup.init) ?? .team {
@@ -70,6 +92,14 @@ final class Store {
     }
     /// AFK state still to type into each session, sent only while it is quiet.
     @ObservationIgnored var afkDelivery = AfkDelivery()
+    /// Nudges, then restarts, a team stuck idle on an open task (checkRecover). A test instance
+    /// may shorten both waits with BOSS_RECOVER_SECONDS.
+    @ObservationIgnored var recover: AutoRecover = {
+        let env = ProcessInfo.processInfo.environment
+        guard env["BOSS_VAULT"] != nil, let n = env["BOSS_RECOVER_SECONDS"].flatMap(TimeInterval.init), n > 0 else { return AutoRecover() }
+        return AutoRecover(idleAfter: n, answerWithin: n)
+    }()
+    @ObservationIgnored var driveWatch: FileWatch?   // test instances only (TestDrive.swift)
     /// What `boss state` prints; synced from afk/remote/dayClosed by `stateNow()`.
     @ObservationIgnored var toggles = BossState()
     var restartPending = false
@@ -89,11 +119,13 @@ final class Store {
     @ObservationIgnored var autoRetried = Set<String>()
     /// START ANYWAY: the user overrode a blocking check (it can be wrong); START works again.
     var checksOverridden = false
-    /// `boss ask-run` requests waiting for Peter's click; the first one is on screen.
+    /// `boss ask-run` requests waiting for the user's click; the first one is on screen.
     var runQueue: [PendingRun] = []
-    /// `boss ask` questions waiting for Peter (Q&A tab, QUESTIONS); kept in state.json.
+    /// `boss ask` questions waiting for the user (Q&A tab, QUESTIONS); kept in state.json.
     var asks: [OpenQuestion] = [] { didSet { if asks.isEmpty { qaPick = nil } } }   // none open: back to ANSWERS
     @ObservationIgnored var nextAsk = 1
+    /// Email-watch queue.jsonl lines already pinned; nil until the first pump on this build.
+    @ObservationIgnored var queuePinned: Int?
     /// Q&A pins made from the manager's held AskUserQuestion: pin id → that request and question.
     @ObservationIgnored var heldAsks: [String: (request: UUID, question: String)] = [:]
     /// `boss answer` answers in the Q&A tab, newest first.
@@ -101,7 +133,7 @@ final class Store {
     @ObservationIgnored var nextAnswer = 1
     /// Bottom of the manager column: the task list or the Q&A tab.
     var showQA = false
-    /// Q&A sub-tab Peter clicked; nil = QUESTIONS while any are open, else ANSWERS.
+    /// Q&A sub-tab the user clicked; nil = QUESTIONS while any are open, else ANSWERS.
     var qaPick: Bool?
     var qaAnswersTab: Bool { qaPick ?? asks.isEmpty }
     /// Answer cards folded to their question line.
@@ -151,6 +183,11 @@ final class Store {
         catalog.managerBusy = { [weak self] in self?.manager?.isBusy ?? false }
         catalog.answerAsk = { [weak self] q, text in self?.answerAsk(q, text) ?? false }
         catalog.taskAnswered = { [weak self] t in self?.dropAsks(task: t) }
+        catalog.linkedAsks = { [weak self] t in self?.asks.filter { $0.isLinked(to: t) } ?? [] }
+        // START must not spawn a second team while a tile for the task is running but has not logged yet.
+        catalog.teamLive = { [weak self] t in
+            self?.teams.contains { $0.isAlive && ($0.spec.name == t.team || sameTask($0.spec.task, t.title)) } ?? false
+        }
         catalog.sendReviewComment = { [weak self] team, path, text in self?.deliverReviewComment(team: team, path: path, text: text) }
         catalog.commentsFile = files.state.deletingLastPathComponent().appendingPathComponent("review-comments.json")
     }
@@ -174,6 +211,7 @@ final class Store {
             try files.seedVault(personalRules: setupRules, starter: setupStarter)
             try startServer(port: 0)
             startPreview()
+            startTestDrive()
             updater.start()
         } catch {
             self.error = error.localizedDescription
@@ -184,7 +222,7 @@ final class Store {
     private func startPreview() {
         let root = (files.paths.reviewHome as NSString).expandingTildeInPath + "/Downloads/" + reviewDirName
         try? FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
-        preview = PreviewServer(root: root, port: previewPort(isTest: files.paths.isTest))
+        preview = PreviewServer(root: root, port: files.paths.previewPort)
         preview?.start()
     }
 
@@ -271,6 +309,7 @@ final class Store {
         asks = saved.asks
         nextAsk = max(saved.nextAsk, (asks.compactMap { Int($0.id) }.max() ?? 0) + 1)
         answers = saved.answers
+        queuePinned = saved.queuePinned
         showQA = !asks.isEmpty   // open questions waiting: show them first
         nextAnswer = max(saved.nextAnswer, (answers.compactMap { Int($0.id) }.max() ?? 0) + 1)
         afk = saved.afk
@@ -300,7 +339,9 @@ final class Store {
             s.question = saved.questions[spec.sessionID]
             teams.append(s)
             launch(s, resume: true, prompt: nil)
+            carryAutoRecover(saved.teamCarried[spec.sessionID] ?? [], to: s)   // lines queued for it at quit
         }
+        scanReviews()   // the first scan ran before the teams were back: read their plans now
         // A saved manager under another name belongs to another instance: never resume it.
         guard sameDay, let mgr = saved.manager, mgr.name == files.paths.managerName else {
             startManager(fresh: true); return
@@ -308,6 +349,8 @@ final class Store {
         manager = makeSession(mgr)
         manager!.costBase = saved.costs[mgr.sessionID] ?? 0
         launch(manager!, resume: true, prompt: nil)
+        // Lines queued at quit or UPDATE (state.json), for teams resumed above.
+        carryAutoRecover(saved.carried, to: manager!)
         assert(manager != nil)
     }
 
@@ -328,7 +371,7 @@ final class Store {
         watchVault()
         timers.append(Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.checkRestart(); self?.checkRemote(); self?.checkReload(); self?.checkAfk(); self?.checkGcloud(); self?.checkMailWatch(); self?.checkStuck(); self?.checkHooksReach(); self?.checkMidnight(); self?.expireApproveAll(); self?.checkAwake(); self?.dropHeldAsks()
+                self?.checkRestart(); self?.checkRemote(); self?.checkReload(); self?.checkAfk(); self?.checkGcloud(); self?.checkMailWatch(); self?.checkStuck(); self?.checkRecover(); self?.checkHooksReach(); self?.checkMidnight(); self?.expireApproveAll(); self?.checkAwake(); self?.dropHeldAsks()
             }
         })
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -393,7 +436,7 @@ final class Store {
         let args = claudeArgs(s.spec, resume: resume, settingsPath: files.settings.path,
                               systemPrompt: system, vaultDir: files.paths.root, initialPrompt: prompt,
                               remoteControl: remote && s.isManager, remoteName: appEdition.remoteSessionName,
-                              permissionMode: permissionMode)
+                              permissionMode: permissionMode, pluginDir: files.paths.pluginDir)
         let env: [String]
         do { env = try sessionEnv(s.spec) } catch {
             notices.post(String(localized: "Could not start \(s.spec.name): \(error.localizedDescription)"), level: .warning, now: Date())
@@ -422,6 +465,8 @@ final class Store {
         env["BOSS_CURLRC"] = try files.writeCurlrc(sessionID: spec.sessionID, token: token).path
         env["BOSS_PORT"] = String(port)
         env["BOSS_BIN"] = files.bin.path
+        env["BOSS_LOGS"] = files.paths.logs   // `boss plan-check <team>`
+        env["BOSS_TEAM_PREFIX"] = files.paths.teamPrefix   // "" in the work app; plan-check refuses a name without it
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
         assert(env["BOSS_TOKEN"]?.isEmpty == false)
@@ -429,6 +474,7 @@ final class Store {
     }
 
     func startManager(fresh: Bool) {
+        let old = manager
         if let m = manager, m.isAlive { m.terminate() }
         // The manager lives in the projects folder: that folder's memory knows every project.
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -441,11 +487,13 @@ final class Store {
         dayClosedShown = false
         finishSentAt = nil   // a new day's DAY CLOSED needs a new FINISH (closesDay)
         launch(manager!, resume: false, prompt: fresh ? startDayMessage : nil)
+        // A new conversation: only AUTO-RECOVER lines; one-shot ones answer what the old manager asked.
+        carryAutoRecover(((old?.carried ?? []) + (old?.courier.outbox ?? [])).filter { !isOneShot($0) }, to: manager!)
         // No AFK message for a new manager: it runs `boss state` before asking the user.
     }
 
     /// Crossing midnight with the app open: today's SPEND and session list start over.
-    /// (No automatic fresh day at midnight: Peter presses START in the morning.)
+    /// (No automatic fresh day at midnight: the user presses START in the morning.)
     private func checkMidnight() {
         let today = Store.dayKey()
         guard today != currentDay else { return }
@@ -472,8 +520,15 @@ final class Store {
     /// the app answers yes; spawns are already restricted away from forbidden folders.
     /// Without it the tile turns red until the user answers in its terminal.
     private func handleTrust(_ s: Session) {
-        guard Date().timeIntervalSince(s.startedAt) > 2 else { return }
-        switch trustStep(autoTrust: files.config.autoTrust, onScreen: isTrustPrompt(s.screenText()), awaiting: s.awaitingTrust) {
+        // A dead tile keeps awaitingTrust and its last frame: never revive it to .starting.
+        guard s.isAlive, Date().timeIntervalSince(s.startedAt) > 2 else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        // Long snapshot only while a dialog is up. 400 rows: under 6 columns the dialog wraps
+        // past 80 rows and its "Quick safety check" heading would fall out of an 80-row read.
+        let live = s.liveScreen()
+        let onScreen = showsDialog(live) && isTrustPrompt(s.screenText(region: .history(maximumScrollbackRows: 400), limit: 400), visible: live)
+        switch trustStep(autoTrust: files.config.autoTrust, onScreen: onScreen, awaiting: s.awaitingTrust,
+                          answeredAgo: s.trustAnsweredAt.map { now - $0 }) {
         case .none: return
         case .askUser:
             Log.info("trust prompt in \(s.spec.dir): waiting for the user")
@@ -486,9 +541,15 @@ final class Store {
             s.startedAt = Date()
             resendBriefIfDropped(s)
         case .answer:
+            // Red tile: a human may have moved the cursor, so read it; unreadable stays red.
+            guard let keys = trustKeys(visible: live, awaiting: s.awaitingTrust) else { return }
             Log.info("auto-trusting \(s.spec.dir)")
-            s.write("\u{1b}[B")   // arrow down to "Yes, I trust this folder"
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { s.write("\r") }
+            s.trustAnsweredAt = now   // once per session: a second arrow down wraps to "No, exit"
+            s.awaitingTrust = false   // auto-trust switched on while the tile was red
+            s.state = .starting
+            for (i, k) in keys.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(i)) { s.write(k) }
+            }
             s.startedAt = Date()   // restart the stuck clock so it is not flagged meanwhile
             resendBriefIfDropped(s)
         }
@@ -496,10 +557,21 @@ final class Store {
 
     /// If Claude Code dropped the launch prompt while the trust dialog was up, no prompt hook
     /// will come: type the brief ourselves. A hook arriving first means it was kept.
-    private func resendBriefIfDropped(_ s: Session) {
+    /// `tries`: 3 s re-checks left; `clear`: the previous check saw no dialog. `since`: the startedAt
+    /// this chain began under; a relaunch or a newer chain restamps it and this one stops.
+    private func resendBriefIfDropped(_ s: Session, after delay: Double = 10, tries: Int = 40, clear: Bool = false, since: Date? = nil) {
         guard let brief = s.spec.prompt else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak s] in
-            guard let s, !s.sawHook, s.isAlive else { return }
+        let since = since ?? s.startedAt
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak s] in
+            guard let self, let s, !s.sawHook, s.isAlive, s.startedAt == since else { return }
+            // A dialog is up (a lost trust answer, an MCP approval): Return would confirm its default.
+            // Look again; type only after two dialog-free checks, so a kept prompt's hook lands first.
+            // ponytail: ~2 min of re-checks, then the tile's "Stuck at startup" red is the fallback.
+            let dialog = showsDialog(s.liveScreen())
+            guard !dialog, clear else {
+                if tries > 0 { self.resendBriefIfDropped(s, after: 3, tries: tries - 1, clear: !dialog, since: since) }
+                return
+            }
             Log.info("re-sending brief to \(s.spec.name) after trust prompt")
             s.write(brief)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { s.write("\r") }
@@ -551,11 +623,17 @@ final class Store {
         s.awake = awake
         s.answers = answers
         s.nextAnswer = nextAnswer
+        s.queuePinned = queuePinned
         // Resolved while the worktrees still exist, so removing one later keeps its repo.
         for spec in todaySpecs { _ = repoRoots.root(spec.dir) }
         s.repoRoots = repoRoots.known
+        // Not courier `sent`: a line whose prompt hook never matched would be re-typed on every relaunch.
+        s.carried = autoRecoverLines((manager?.carried ?? []) + (manager?.courier.outbox ?? []))
         for t in teams where t.isAlive {
             if let q = t.question { s.questions[t.spec.sessionID] = q }
+            // As the manager: not `sent` (submitted into a busy claude, no hook yet); such a line is lost at quit.
+            let c = autoRecoverLines(t.carried + t.courier.outbox)
+            if !c.isEmpty { s.teamCarried[t.spec.sessionID] = c }
         }
         do {
             try files.save(s)
@@ -576,7 +654,12 @@ final class Store {
         tasksModified = modified
         do {
             let old = tasks.items
+            // New lines get their permanent ID. A write skipped because the file was edited meanwhile
+            // is retried on the reload that edit triggers.
+            _ = try? writeTaskIDs(path, previous: old + pinnedTasks(asks))
             tasks = parseTasks(try String(contentsOfFile: path, encoding: .utf8))
+            let migrated = migrateAskLinks(asks, tasks: tasks.items)
+            if migrated != asks { asks = migrated; persist() }
             closeAsks(tasksLeftWaiting: tasksLeftWaiting(old: old, new: tasks.items))
             notices.clear(prefix: "Cannot read Tasks.md")   // recovered (iCloud sync)
         } catch {

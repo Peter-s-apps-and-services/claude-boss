@@ -39,6 +39,13 @@ public struct SavedState: Codable, Equatable, Sendable {
     /// Session dir -> main worktree (`RepoRoots.known`), kept across days so a removed
     /// worktree's usage still groups under its repo.
     public var repoRoots: [String: String] = [:]
+    /// AUTO-RECOVER and one-shot lines (isOneShot) the manager had not got yet (queued or carried, not typed): typed into the
+    /// resumed same-day manager after a quit or UPDATE. A new day, a closed day or safe mode drops them.
+    public var carried: [String] = []
+    /// One-shot lines (REVIEW COMMENT) queued for a team tile at quit, per session id: typed into the resumed team.
+    public var teamCarried: [String: [String]] = [:]
+    /// Email-watch queue.jsonl lines already pinned (the app pins them itself); nil = not yet on this build.
+    public var queuePinned: Int?
     /// Top-level keys this version does not know (a newer app wrote them): written back
     /// unchanged, so running an older app for a day does not erase them.
     public var extra: [String: JSONValue] = [:]
@@ -50,7 +57,7 @@ public struct SavedState: Codable, Equatable, Sendable {
 
     static let keys: Set<String> = ["manager", "teams", "approveAll", "afk", "remote", "dayClosed",
                                     "afkSince", "remoteSince", "dayClosedSince", "today", "todayDate",
-                                    "costs", "questions", "asks", "nextAsk", "answers", "nextAnswer", "awake", "repoRoots", "schema"]
+                                    "costs", "questions", "asks", "nextAsk", "answers", "nextAnswer", "awake", "repoRoots", "carried", "teamCarried", "queuePinned", "schema"]
 
     /// Field by field, element by element: one bad entry (an unknown role, a relative dir,
     /// a wrong type) drops that entry, never the file. Unreadable means "fresh day", which
@@ -100,6 +107,9 @@ public struct SavedState: Codable, Equatable, Sendable {
         } else if o["answers"] != nil { skipped += 1 }
         nextAnswer = field("nextAnswer") ?? 1
         repoRoots = field("repoRoots") ?? [:]
+        carried = field("carried") ?? []
+        teamCarried = field("teamCarried") ?? [:]
+        queuePinned = field("queuePinned")
         fileSchema = field("schema") ?? 0   // files before 0.9.x carry no number
         extra = o.filter { !Self.keys.contains($0.key) }
         self.skipped = skipped
@@ -127,6 +137,9 @@ public struct SavedState: Codable, Equatable, Sendable {
         try c.encode(answers, forKey: AnyKey("answers"))
         try c.encode(nextAnswer, forKey: AnyKey("nextAnswer"))
         try c.encode(repoRoots, forKey: AnyKey("repoRoots"))
+        try c.encode(carried, forKey: AnyKey("carried"))
+        try c.encode(teamCarried, forKey: AnyKey("teamCarried"))
+        try c.encodeIfPresent(queuePinned, forKey: AnyKey("queuePinned"))
         try c.encode(stateSchema, forKey: AnyKey("schema"))
     }
 

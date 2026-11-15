@@ -211,14 +211,14 @@ def test():
     assert secret_in("here is xox" + "p-1234567890-abcdef") and secret_in("see the report") is None
     assert secret_in(r'{"password": "\"hunter2hunter2"}') and secret_in(r'{\"token\": \"abcdefghijklmnop99\"}')  # escaped quotes
     assert secret_in("password=short") is None and secret_in("x" + "aKiab1EWrRwVkRabcdefgh" + "y") is None
-    r = secret_in("AKIAABCDEFGHIJKLMNOP")
+    r = secret_in("AKIAABCDEFGHIJKLMNOP")  # gitleaks:allow
     assert r == "content looks like a secret (AWS key)" and "AKIA" not in r                  # never echo the secret
     d = Path(tempfile.mkdtemp())
     (d / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\n....")
     (d / "fake.png").write_bytes(b"not a png")
     (d / ".env").write_text("A=1")
     (d / "server.key").write_text("x")
-    (d / "run.log").write_text("ok line\napi_key = 'abcdefghijklmnop1234'\n")
+    (d / "run.log").write_text("ok line\napi_key = 'abcdefghijklmnop1234'\n")  # gitleaks:allow
     (d / "clean.log").write_text("all good\n")
     (d / "empty.txt").write_text("")
     (d / "tool.exe").write_bytes(b"MZ")

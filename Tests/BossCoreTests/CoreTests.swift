@@ -7,7 +7,7 @@ import Testing
 @Test func parsesAllStatusesAndOptionalFields() {
     let text = """
     # Tasks
-    - [ ] QA on v3 | v3-qa | /Users/p/Local Dev/v3
+    - [ ] QA on web | web-qa | /Users/p/Local Dev/web
     - [/] Improve identity | identity
     - [?] Pick a name
     - [x] Ship it
@@ -18,8 +18,8 @@ import Testing
     let r = parseTasks(text)
     #expect(r.badLines.isEmpty)
     #expect(r.items.map(\.status) == [.todo, .running, .waiting, .done, .done, .cancelled])
-    #expect(r.items[0].dir == "/Users/p/Local Dev/v3")
-    #expect(r.items[0].team == "v3-qa")
+    #expect(r.items[0].dir == "/Users/p/Local Dev/web")
+    #expect(r.items[0].team == "web-qa")
     #expect(r.items[1].dir == nil)
     #expect(r.items[2].team == nil)
 }
@@ -40,7 +40,7 @@ import Testing
     #expect(TaskFilter.todo.matches(.todo))
     #expect(!TaskFilter.todo.matches(.running))
     #expect(!TaskFilter.todo.matches(.waiting))
-    #expect(!TaskFilter.waiting.matches(.todo))   // WAIT means waiting on Peter only
+    #expect(!TaskFilter.waiting.matches(.todo))   // WAIT means waiting on Sam only
 }
 
 @Test func numbersTasksByFilePositionSkippingNonTasks() {
@@ -106,7 +106,7 @@ private let assistantLine = """
 }
 
 @Test func mapsCwdToTranscriptDir() {
-    #expect(transcriptDirName(for: "/Users/p/Local Dev/v3") == "-Users-p-Local-Dev-v3")
+    #expect(transcriptDirName(for: "/Users/p/Local Dev/web") == "-Users-p-Local-Dev-web")
     #expect(transcriptDirName(for: "/a/b_c.d") == "-a-b-c-d")
     // Claude keys transcripts by the real path: /tmp is a symlink to /private/tmp.
     #expect(transcriptDirName(for: "/tmp") == "-private-tmp")
@@ -225,21 +225,25 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
 // MARK: Launch
 
 @Test func freshAndResumeArgs() {
-    let spec = LaunchSpec(name: "v3-qa", dir: "/x", sessionID: "u1", task: "QA", model: "sonnet", role: .team)
+    let spec = LaunchSpec(name: "web-qa", dir: "/x", sessionID: "u1", task: "QA", model: "sonnet", role: .team)
     let fresh = claudeArgs(spec, resume: false, settingsPath: "/s.json", systemPrompt: "P",
                            vaultDir: "/v", initialPrompt: "go")
-    #expect(Array(fresh.prefix(4)) == ["--session-id", "u1", "--name", "v3-qa"])
+    #expect(Array(fresh.prefix(4)) == ["--session-id", "u1", "--name", "web-qa"])
     #expect(fresh.last == "go")
     #expect(fresh.contains("auto"))
     let resumed = claudeArgs(spec, resume: true, settingsPath: "/s.json", systemPrompt: "P",
                              vaultDir: "/v", initialPrompt: nil)
-    #expect(Array(resumed.prefix(4)) == ["--resume", "u1", "--name", "v3-qa"])
+    #expect(Array(resumed.prefix(4)) == ["--resume", "u1", "--name", "web-qa"])
     #expect(!resumed.contains("--session-id"))
+    #expect(!resumed.contains("--plugin-dir"))
+    let plug = claudeArgs(spec, resume: true, settingsPath: "/s.json", systemPrompt: "P",
+                          vaultDir: "/v", initialPrompt: nil, pluginDir: "/App/plugin/boss")
+    #expect(plug.firstIndex(of: "--plugin-dir").map { plug[$0 + 1] } == "/App/plugin/boss")
 }
 
 @Test func remoteControlOnlyForManager() {
     let mgr = LaunchSpec(name: "mgr", dir: "/x", sessionID: "m1", task: "GM", model: nil, role: .manager)
-    let team = LaunchSpec(name: "v3-qa", dir: "/x", sessionID: "t1", task: "QA", model: nil, role: .team)
+    let team = LaunchSpec(name: "web-qa", dir: "/x", sessionID: "t1", task: "QA", model: nil, role: .team)
     let on = claudeArgs(mgr, resume: true, settingsPath: "/s.json", systemPrompt: "P",
                         vaultDir: "/v", initialPrompt: "go", remoteControl: true)
     let i = on.firstIndex(of: "--remote-control")
@@ -267,7 +271,7 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
 }
 
 @Test func teamNameValidation() {
-    #expect(isValidTeamName("v3-qa"))
+    #expect(isValidTeamName("web-qa"))
     #expect(!isValidTeamName("mgr"))
     #expect(!isValidTeamName(""))
     #expect(!isValidTeamName("has space"))
@@ -349,7 +353,7 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
     #expect(isForbiddenDir("/Users/p/Documents//Personal/x", blocked: [home + "/Documents/Personal"]))
     #expect(isForbiddenDir("/Users/p/Documents/../Documents/Personal/x", blocked: [home + "/Documents/Personal"]))
     #expect(!isForbiddenDir("/Users/p/Documents/PersonalNotes", blocked: [home + "/Documents/Personal"]))
-    #expect(!isForbiddenDir("/Users/p/Local Dev/v3", blocked: [home + "/Documents/Personal"]))
+    #expect(!isForbiddenDir("/Users/p/Local Dev/web", blocked: [home + "/Documents/Personal"]))
     #expect(!isForbiddenDir("/Users/p/Documents/Personal", blocked: []))   // nothing blocked by default
 }
 
@@ -367,6 +371,26 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
     // Prose that mentions the words without the dialog's two options stays unmatched.
     #expect(!isTrustPrompt("Yes, I trust this\nfolder, but there is no way out here"))
     #expect(!isTrustPrompt("No, exit\nI trust this folder"))
+}
+
+@Test func recognisesTheTrustDialogWithoutItsYesLine() {
+    // Captured at ~6 columns in a 15-tile grid on the 1100pt minimum window (Claude Code 2.1.323):
+    // the short tile only fits "No, exit", so the dialog's heading has to stand in for the Yes line.
+    let sixColumns = " Quick\n safety\n\n check:\n Is\n this a\n proje\n ct you\n creat\n ed or\n one\n you\n trust?\n (Like\n your\n own\n code,\n a well\n -known\n open\n source\n proje\n ct, or\n work\n from\n your\n team).\n If\n not,\n take a\n\n moment\n to\n review\n\n what's\n in\n this\n folder\n\n first.\n\n Claude\n Code'\n ll be\n able\n to\n read,\n edit,\n and ex\n ecute\n files\n here.\n\n Securi\n ty\n guide\n\n ❯ No,\n   exit\n\n Enter\n to con\n firm ·\n Esc\n to\n cancel"
+    #expect(isTrustPrompt(sixColumns))
+    // The live screen of that tile is ~6 rows: the footer only. After a trust the scrollback
+    // still holds the dialog while the live screen shows Claude Code's own UI.
+    #expect(isTrustPrompt(sixColumns, visible: " Enter\n to con\n firm ·\n Esc\n to\n cancel"))
+    #expect(!isTrustPrompt(sixColumns, visible: " ▐▛███▛█\n❯ [BOSS\n  ] STA\n  RT:"))
+    #expect(!isTrustPrompt("Quick safety check: is this a project you created or one you trust?"))
+    // The bypass-permissions warning also offers "No, exit": arrow down + Return there would accept it.
+    #expect(!isTrustPrompt("WARNING: Claude Code running in Bypass Permissions mode\n❯ 1. No, exit\n  2. Yes, I accept"))
+}
+
+@Test func trustAnswerIsOneArrowDownThenReturn() {
+    // "No, exit" is the default; one arrow down lands on "Yes, I trust this folder", a second wraps back.
+    #expect(trustAnswerKeys.down == "\u{1b}[B")
+    #expect(trustAnswerKeys.confirm == "\r")
 }
 
 // MARK: Catalog (rules / skills / MCP viewers)
@@ -413,6 +437,48 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
     #expect(r.map(\.plugin) == ["pony"])
     #expect(r.first?.path == "/p/pony/skills")
     #expect(pluginSkillRoots(installed: Data("nope".utf8), settings: settings).isEmpty)
+}
+
+@Test func pluginRootsIncludeDisabledWhenAsked() {
+    let installed = Data(#"{"plugins":{"pony@m":[{"installPath":"/p/pony"}],"off@m":[{"installPath":"/p/off"}]}}"#.utf8)
+    let settings = Data(#"{"enabledPlugins":{"pony@m":true,"off@m":false}}"#.utf8)
+    let r = pluginSkillRoots(installed: installed, settings: settings, includeDisabled: true)
+    #expect(r.map(\.plugin) == ["off", "pony"])
+    #expect(r.map(\.enabled) == [false, true])
+    // One non-Bool value keeps the rest; the user-scope install wins; a disabled project-only plugin is left out.
+    let inst2 = Data(#"{"plugins":{"a@m":[{"scope":"project","installPath":"/p/old"},{"scope":"user","installPath":"/p/a"}],"proj@m":[{"scope":"project","installPath":"/p/proj"}]}}"#.utf8)
+    let r2 = pluginSkillRoots(installed: inst2, settings: Data(#"{"enabledPlugins":{"a@m":true,"x@m":"yes"}}"#.utf8), includeDisabled: true)
+    #expect(r2.map(\.path) == ["/p/a/skills"])
+    #expect(r2.first?.enabled == true)
+}
+
+@Test func skillModePrecedence() {
+    func u(_ n: String) -> SkillInfo { SkillInfo(name: n, description: "", source: "user") }
+    let user = ["a": "off", "b": "name-only", "c": "user-invocable-only", "d": "off", "e": "name-only",
+                "f": "weird", "epic": "off", "cy:sk": "name-only"]
+    let boss = ["d": "off", "e": "off", "g": "off", "plan": "off"]
+    #expect(skillMode(u("a"), user: user, boss: boss) == .off)
+    #expect(skillMode(u("b"), user: user, boss: boss) == .nameOnly)
+    #expect(skillMode(u("c"), user: user, boss: boss) == .slashOnly)
+    #expect(skillMode(u("d"), user: user, boss: boss) == .off)        // off everywhere beats hidden in Boss
+    #expect(skillMode(u("e"), user: user, boss: boss) == .hidden)     // Boss session settings win over name-only
+    #expect(skillMode(u("f"), user: user, boss: boss) == .on)         // unknown value
+    #expect(skillMode(u("g"), user: user, boss: boss) == .hidden)
+    #expect(skillMode(u("z"), user: [:], boss: [:]) == .on)
+    #expect(skillMode(SkillInfo(name: "epic", description: "", source: "cy"), user: user, boss: boss) == .on)   // bare key misses plugins
+    #expect(skillMode(SkillInfo(name: "sk", description: "", source: "cy"), user: user, boss: boss) == .nameOnly)
+    #expect(skillMode(SkillInfo(name: "sk", description: "", source: "cy"), pluginEnabled: false, user: user, boss: boss) == .pluginOff)
+    #expect(skillMode(SkillInfo(name: "plan", description: "", source: "boss"), user: ["plan": "off"], boss: boss) == .always)
+    #expect(skillMode(u("x"), user: [:], boss: [:]).isOn && !SkillMode.hidden.isOn && SkillMode.nameOnly.isOn)
+    #expect(skillOverrides(Data(#"{"skillOverrides":{"a":"off"}}"#.utf8)) == ["a": "off"])
+    #expect(skillOverrides(Data("nope".utf8)).isEmpty)
+    #expect(skillOverrides(Data(#"{"skillOverrides":{"a":"off","b":3,"c":{"x":1}}}"#.utf8)) == ["a": "off"])   // one odd value keeps the rest
+    // Plugin skills by folder or name; synced also under anthropic-skills:; boss:plan can be turned off.
+    let epic = SkillInfo(name: "epic-prd", description: "", source: "cy", dir: "epic")
+    #expect(skillMode(epic, user: ["cy:epic": "off"], boss: [:]) == .off)
+    #expect(skillMode(epic, user: ["cy:epic-prd": "name-only"], boss: [:]) == .nameOnly)
+    #expect(skillMode(SkillInfo(name: "docx", description: "", source: "synced"), user: ["anthropic-skills:docx": "off"], boss: [:]) == .off)
+    #expect(skillMode(SkillInfo(name: "plan", description: "", source: "boss"), user: ["boss:plan": "off"], boss: [:]) == .off)
 }
 
 @Test func parsesMcpListLinesAndIgnoresBanner() {
@@ -520,7 +586,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importTeamNameComesFromTitle() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     #expect(importTeamName(title: "Fix the Import sheet!", folder: "boss", taken: [], p) == "fix-the-import-sheet")
     #expect(importTeamName(title: "", folder: "Claude Boss", taken: [], p) == "claude-boss")
     #expect(importTeamName(title: "日本語", folder: "日本", taken: [], p) == "imported")
@@ -536,7 +602,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importTeamNameFitsTheTestPrefix() {
-    let p = BossPaths(vault: "/scratch", user: "Peter", projectsDir: "/p", isTest: true)
+    let p = BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true)
     let name = importTeamName(title: String(repeating: "y", count: 40), folder: "x", taken: [], p)
     #expect(name.count == 19)
     #expect(isValidTeamName(teamSessionName(name, p), manager: p.managerName))
@@ -545,7 +611,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func defaultVaultKeepsMgrNames() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     #expect(p.managerName == "mgr")
     #expect(teamSessionName("qa", p) == "qa")
     #expect(teamPrompt(name: "qa", task: "T", p).contains("session named \"mgr\""))
@@ -555,7 +621,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func testVaultUsesOwnNames() {
-    let p = BossPaths(vault: "/scratch", user: "Peter", projectsDir: "/p", isTest: true)
+    let p = BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true)
     #expect(p.managerName == "mgr-test")
     #expect(teamSessionName("qa", p) == "test-qa")
     #expect(teamSessionName("test-qa", p) == "test-qa")   // never double-prefixed
@@ -574,7 +640,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importBriefCarriesTheTeamRules() {
-    let b = importBrief(name: "test-x", task: "fix it", BossPaths(vault: "/scratch", user: "Peter", projectsDir: "/p", isTest: true))
+    let b = importBrief(name: "test-x", task: "fix it", BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true))
     #expect(b.hasPrefix("[BOSS] IMPORTED"))
     #expect(b.contains(needsHumanMarker))
     #expect(b.contains("TEAM MANAGER \"test-x\""))
@@ -585,13 +651,13 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func managerPromptTellsManagerToFlagItself() {
-    let m = managerPrompt(BossPaths(vault: "/scratch", user: "Peter", projectsDir: "/p", isTest: false))
+    let m = managerPrompt(BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: false))
     // The marker appears twice: once describing teams, once telling the manager to use it itself.
     #expect(m.components(separatedBy: needsHumanMarker).count == 3)
-    #expect(m.contains("When YOU need Peter's answer"))
+    #expect(m.contains("When YOU need Sam's answer"))
     #expect(m.contains("Don't use either for FYIs"))
     #expect(m.contains("boss ask --question") && m.contains("ANSWER Q<id>"))
-    #expect(!teamPrompt(name: "x", task: "t", BossPaths(vault: "/scratch", user: "Peter", projectsDir: "/p", isTest: false)).contains("When YOU need"))
+    #expect(!teamPrompt(name: "x", task: "t", BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: false)).contains("When YOU need"))
 }
 
 // MARK: Answers
@@ -720,7 +786,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 
 @Test func parsesWaitingField() {
     let r = parseTasks("""
-    - [?] a | t | /d | waiting: Peter - decide who owns the fix
+    - [?] a | t | /d | waiting: Sam - decide who owns the fix
     - [?] b | t | /d | waiting: team-x
     - [?] c | t | /d
     - [?] d | | | waiting: Ann - pick a | b
@@ -729,7 +795,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
     """)
     #expect(r.badLines == [5, 6])
     #expect(r.items.map(\.title) == ["a", "b", "c", "d"])
-    #expect(r.items[0].waiting == Waiting(who: "Peter", what: "decide who owns the fix"))
+    #expect(r.items[0].waiting == Waiting(who: "Sam", what: "decide who owns the fix"))
     #expect(r.items[1].waiting == Waiting(who: "team-x", what: ""))
     #expect(r.items[2].waiting == nil)
     #expect(r.items[3].waiting?.what == "pick a | b")
@@ -783,4 +849,32 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
     #expect(managerUnreachable(try ev(to: "mgr-test", success: true), manager: "mgr-test") == nil)
     #expect(managerUnreachable(try ev(to: "other-team", success: false), manager: "mgr-test") == nil)
     #expect(managerUnreachable(try ev(to: "mgr-test", success: false, tool: "Bash"), manager: "mgr-test") == nil)
+}
+
+@Test func trustTextInHistoryDoesNotMatchALaterDialog() {
+    let trust = "Quick safety check\n❯ No, exit\nEnter to confirm · Esc to cancel\n"
+    let mcp = "New MCP server found in .mcp.json: demo\n❯ 1. Use this and all future MCP servers\n  2. Continue without\nEnter to confirm · Esc to cancel"
+    #expect(!isTrustPrompt(trust + mcp, visible: "Enter to confirm · Esc to cancel"))   // another dialog is live
+    #expect(isTrustPrompt(mcp + "\n" + trust, visible: "Esc to cancel"))                  // trust is the live one
+    #expect(isTrustPrompt(trust + trust, visible: "Esc to cancel"))                       // a redraw of the same dialog
+    #expect(showsDialog(" Enter\n to con\n firm ·\n Esc\n to\n cancel") && !showsDialog("❯ ok\n esc to interrupt"))
+}
+
+@Test func trustScanOf400RowsHoldsTheDialogAtThreeColumnsPerRow() {
+    // F2: the narrowest captured dialog (~6 grid columns) is ~70 lines. Rewrapped at 3 terminal
+    // columns it is still well under the 400-row trust read, heading included.
+    let text = " Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first. Claude Code'll be able to read, edit, and execute files here. Security guide ❯ No, exit Enter to confirm · Esc to cancel"
+    let chars = Array(text)
+    let rows = stride(from: 0, to: chars.count, by: 3).map { (text: String(chars[$0..<min($0 + 3, chars.count)]), isWrapped: false) }
+    #expect(rows.count < 400)
+    #expect(isTrustPrompt(joinScreenRows(rows, limit: 400), visible: "Esc to\ncancel"))
+}
+
+@Test func trustKeysReadTheCursorOnlyOnARedTile() {
+    let both = [trustAnswerKeys.down, trustAnswerKeys.confirm]
+    #expect(trustKeys(visible: "", awaiting: false) == both)   // fresh prompt: cursor on the default
+    #expect(trustKeys(visible: " ❯ No,\n   exit\n   Yes, I trust", awaiting: true) == both)
+    #expect(trustKeys(visible: "   No, exit\n ❯ Yes, I trust this folder", awaiting: true) == [trustAnswerKeys.confirm])
+    #expect(trustKeys(visible: "❯ 2. Yes, I trust", awaiting: true) == [trustAnswerKeys.confirm])
+    #expect(trustKeys(visible: " Enter\n to con\n firm ·\n Esc", awaiting: true) == nil)   // cursor off screen: stay red
 }

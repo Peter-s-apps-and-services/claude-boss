@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Global core.hooksPath dispatcher (prepush-gate). A global hooksPath stops git from running a repo's
+# own .git/hooks, so every hook name here first runs the repo's own hook (lefthook, LFS, ...),
+# unchanged, and pre-push then runs the gate. Only a gate finding (exit 1) blocks a push.
+name=${0##*/}
+own="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/$name"
+[ "$name" = pre-push ] || { [ -x "$own" ] && exec "$own" "$@"; exit 0; }
+
+in=$(mktemp) || exit 0
+trap 'rm -f "$in"' EXIT
+cat >"$in"
+if [ -x "$own" ]; then "$own" "$@" <"$in" || exit $?; fi
+[ "${GATE_SKIP:-}" = 1 ] && exit 0
+
+z=0000000000000000000000000000000000000000
+shas=()
+while read -r lref lsha rref rsha; do
+  case "$lsha" in "$z"|*[!0-9a-f]*|"") continue ;; esac              # branch deletion
+  c=$(git rev-parse -q --verify "$lsha^{commit}" 2>/dev/null) || continue  # tags: the tagged commit
+  shas+=("$c")
+done <"$in"
+[ ${#shas[@]} -gt 0 ] || exit 0
+
+"$(cd "$(dirname "$0")/.." && pwd)/gate.sh" "${shas[@]}" </dev/null; rc=$?
+[ "$rc" = 1 ] && exit 1
+[ "$rc" = 0 ] || echo "prepush-gate could not run (exit $rc); push allowed" >&2
+exit 0

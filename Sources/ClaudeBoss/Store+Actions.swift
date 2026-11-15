@@ -55,6 +55,7 @@ extension Store {
 
     func toggleAFK() {
         afk.toggle()
+        if !afk && !runQueue.isEmpty { bringToFront() }   // a run popup held while AFK shows now
         // Manager only: teams never hear AFK, they ask the manager (see teamPrompt).
         let live = [manager].compactMap { $0 }.filter(\.isAlive)
         afkDelivery.set(afk, sessions: live.map(\.spec.name), now: Date())
@@ -64,7 +65,7 @@ extension Store {
 
     /// Called every 2s. Wakes a quiet manager with a one-line AFK ON (the truth is `boss state`),
     /// so a manager idling on a pinned question settles it. OFF is only recorded, never typed:
-    /// pinned questions are still there when Peter is back. AfkDelivery still guarantees one
+    /// pinned questions are still there when the user is back. AfkDelivery still guarantees one
     /// pending state, so toggling back before delivery sends nothing.
     func checkAfk() {
         let now = Date()
@@ -78,14 +79,14 @@ extension Store {
         // An undelivered OFF is never typed anyway: no notice for it.
         let late = afkDelivery.overdue(now: now).filter { afkDelivery.pending[$0]?.on == true }
         if !late.isEmpty {
-            // Error level so it is still there when Peter is back.
+            // Error level so it is still there when the user is back.
             notices.post(String(localized: "AFK not delivered yet (busy or asking): \(late.joined(separator: ", ")). Retrying when idle"),
                          level: .error, now: now)
         }
         notices.expire(now: now)
     }
 
-    /// REMOTE: Remote Control for the manager only, so Peter can run the day from his phone.
+    /// REMOTE: Remote Control for the manager only, so the user can run the day from their phone.
     /// Applied by relaunching the manager on its own session id with or without
     /// --remote-control: typing /remote-control can turn it on, but turning it off means
     /// driving an interactive panel. A relaunch also makes the button the truth: every
@@ -153,6 +154,39 @@ extension Store {
         manager = fresh
         launch(fresh, resume: true, prompt: nil)
         assert(manager === fresh && fresh.isAlive)
+        carryAutoRecover(from: old, to: fresh)
+    }
+
+    /// AUTO-RECOVER lines the old manager never got (queued, or still carried from the one before)
+    /// go to the new one, for teams still running, and one-shot lines (isOneShot: answers, run results,
+    /// review comments). Not FINISH or NUDGE: re-sent or stale. Not courier `sent` (as persist()):
+    /// a line whose prompt hook never matched would repeat on every relaunch.
+    func carryAutoRecover(from old: Session?, to fresh: Session) {
+        carryAutoRecover((old?.carried ?? []) + (old?.courier.outbox ?? []), to: fresh)
+    }
+
+    /// The lines among `lines` worth carrying: AUTO-RECOVER about teams still running, and one-shot lines.
+    func autoRecoverLines(_ lines: [String]) -> [String] {
+        let live = teams.filter(\.isAlive).map { autoRecoverPrefix($0.spec.name) }
+        return lines.filter { l in isOneShot(l) || live.contains { l.hasPrefix($0) } }
+    }
+
+    func carryAutoRecover(_ lines: [String], to fresh: Session) {
+        fresh.carried = autoRecoverLines(lines)
+        guard !fresh.carried.isEmpty else { return }
+        // A resumed claude sends no hook until it gets a prompt: wait for its prompt box
+        // (keys typed while it boots can be lost), at most a minute. Dies first: the lines stay
+        // on it (`carried`) for the next manager.
+        Task { @MainActor [weak fresh] in
+            for _ in 0..<60 {
+                guard let s = fresh, s.isAlive, !s.closing else { return }
+                if promptBox(rows: s.visibleRows()) == .empty { break }
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard let s = fresh, s.isAlive, !s.closing else { return }
+            for t in self.autoRecoverLines(s.carried) { s.type(t) }   // a team may have died meanwhile
+            s.carried = []
+        }
     }
 
     /// RELOAD: /reload-skills and /reload-plugins in every live session, each typed only once
@@ -208,6 +242,7 @@ extension Store {
         guard !s.isAlive else { return }
         launch(s, resume: true, prompt: nil)
         assert(s.isAlive)
+        carryAutoRecover(s.carried, to: s)   // lines carried from quit that it died before getting
     }
 
     func close(_ s: Session) {
@@ -225,14 +260,14 @@ extension Store {
         guard restartPending, let sent = finishSentAt else { return }
         let age = Date().timeIntervalSince(sent)
         guard age > 30 else { return }
-        // Red sessions wait on Peter and will not finish by themselves: not "busy".
+        // Red sessions wait on the user and will not finish by themselves: not "busy".
         let busy = ([manager] + teams).contains { s in
             guard let s, s.isAlive else { return false }
             return s.state == .working || s.state == .starting
         }
         // Wait for the manager's DAY CLOSED (it comes only after every team said LOGGED):
         // "nobody busy" alone can be a gap between a Stop and the queued FINISH prompt.
-        // A dead manager can never say DAY CLOSED: do not make Peter wait 15 minutes for it.
+        // A dead manager can never say DAY CLOSED: do not make the user wait 15 minutes for it.
         let closed = dayClosedShown || manager?.isAlive != true
         // Q31: a team that timed out never says LOGGED, so the manager may wait on it forever.
         let stuck = finishProgress.map { f in
@@ -287,5 +322,104 @@ extension Store {
         let live = ([manager] + teams).compactMap { $0 }
         for s in live { Theme.style(s.terminal) }
         assert(live.allSatisfy { $0.terminal.nativeBackgroundColor == Theme.ns(palette.paper) })
+    }
+}
+
+extension Store {
+    /// Called every 2s. Auto-recover (AutoRecover): nudge a team idle on a [/] task that waits on
+    /// nobody; restart it from its log when the nudge gets no hook at all; tell mgr either way.
+    func checkRecover() {
+        // FINISH, a closed day or a pending RESTART: teams sit idle on purpose.
+        guard files.config.autoRecover, !restartPending, !dayClosed, finishSentAt == nil, manager?.isAlive == true else { recover.pause(); return }
+        let open = tasks.items.filter { $0.status == .running }
+        let tiles = teams.map { s in
+            // A message held longer than the answer window is not the user drafting (their submit would
+            // reset the ladder): a hung screen the courier cannot read. It must not block recovery.
+            let held = s.courier.isBusy && !(s.heldSince.map { Date().timeIntervalSince($0) >= recover.answerWithin } ?? false)
+            return (name: s.spec.name, task: s.spec.task,
+             // sawHook: a resumed tile is "idle" before claude has even booted (startup screens).
+             eligible: s.sawHook && s.question == nil && s.pending.isEmpty && !s.dialogOpen
+                && !held && s.subagents.isEmpty && open.contains { sameTask(s.spec.task, $0.title) }
+                && (s.state == .idle || (s.state == .working && hungMidTurn(s))))
+        }
+        for (name, action) in recover.update(tiles, now: Date()) {
+            guard let s = teams.first(where: { $0.spec.name == name && $0.isAlive }) else { continue }
+            switch action {
+            case .nudge:
+                s.type("\(nudgePrefix) you have been \(s.state == .working ? "silent mid-turn" : "idle") 10+ min while your task is still open. Continue your plan from your log. If you are waiting on mgr, a background job or a subagent, reply in one line saying so and stay idle. If you are done, report DONE to mgr.")
+            case .tellManager:
+                _ = typeToManager("\(autoRecoverPrefix(name))is still \(s.state == .working ? "silent mid-turn (no hook or transcript write)" : "idle") on an open task after a nudge. Peek: \(peekLine(s)). Check it.")
+            case .restart:
+                let peek = peekLine(s)
+                // Second signal: hooks can fail to reach the app while claude works on. A transcript
+                // written in the last minute means alive: tell mgr, never kill it.
+                if let f = transcriptFile(claudeHome: files.claudeHome, cwd: s.spec.dir, sessionID: s.spec.sessionID),
+                   let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                   Date().timeIntervalSince(m) < 60 {
+                    _ = typeToManager("\(autoRecoverPrefix(name))sent no hooks after a nudge but its transcript is still being written; not restarted. Peek: \(peek). Check it.")
+                    continue
+                }
+                restartStuck(s)
+                _ = typeToManager("\(autoRecoverPrefix(name))did not answer a nudge (peek: \(peek)); restarted it from its log.")
+            }
+        }
+    }
+
+    /// Spinner forever: no hook and no conversation line in the transcript for the answer window
+    /// (6x with a tool call still open). Reads the file only once hooks went quiet; no transcript
+    /// (or no conversation line in its tail): never hung.
+    private func hungMidTurn(_ s: Session) -> Bool {
+        let now = Date(), after = recover.answerWithin
+        guard now.timeIntervalSince(s.lastHookAt) >= after,
+              let f = transcriptFile(claudeHome: files.claudeHome, cwd: s.spec.dir, sessionID: s.spec.sessionID),
+              let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return false }
+        if s.toolScan?.mtime != m {   // parse once per write, not every tick
+            var tail = Data()
+            if let h = try? FileHandle(forReadingFrom: f) {
+                defer { try? h.close() }
+                let end = (try? h.seekToEnd()) ?? 0
+                try? h.seek(toOffset: end > 262_144 ? end - 262_144 : 0)
+                tail = (try? h.readToEnd()) ?? Data()
+            }
+            let scan = scanTranscriptTail(String(decoding: tail, as: UTF8.self))
+            s.toolScan = (m, scan.toolOpen, scan.lastActivity)
+        }
+        guard let scan = s.toolScan, let act = scan.activity else { return false }
+        // Conversation since the last hook (hooks not reaching the app): alive, and an answer to a nudge.
+        if act > s.lastHookAt { s.lastHookAt = act; recover.hook(s.spec.name, prompt: nil); return false }
+        return isHungMidTurn(hookAge: now.timeIntervalSince(s.lastHookAt), transcriptAge: now.timeIntervalSince(act),
+                             toolOpen: scan.open, after: after)
+    }
+
+    /// What the tile shows: a known failure, else its last non-empty lines.
+    private func peekLine(_ s: Session) -> String {
+        let screen = s.screenText()
+        if let why = knownFailure(screen: screen) { return why }
+        let last = screen.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.suffix(3)
+        return last.isEmpty ? "blank screen" : String(last.joined(separator: " / ").prefix(240))
+    }
+
+    /// Same slot and spec (brief included) under a new session id; a fresh session reads its log.
+    /// Launches only once the old process tree is gone, so two never work in one folder.
+    private func restartStuck(_ old: Session) {
+        guard let i = teams.firstIndex(where: { $0 === old }) else { return }
+        var spec = old.spec
+        spec.sessionID = UUID().uuidString.lowercased()
+        let brief = (old.spec.prompt ?? "[BOSS] START: \(spec.task).")
+            + " [BOSS] Auto-recovered: your last session stopped answering. Read your log and continue from the first unticked step of its ## Plan."
+        let s = makeSession(spec)
+        s.approveAll = old.approveAll; s.approveAllSince = old.approveAllSince
+        // Holds `old` until it exits (processTerminated captures it weakly, and nothing else does
+        // once it leaves `teams`), then lets it go.
+        old.onExit = { [weak self, old] _ in
+            old.onExit = nil
+            guard let self, self.teams.contains(where: { $0 === s }) else { return }
+            self.launch(s, resume: false, prompt: brief)
+            self.scanReviews()
+            self.persist()
+        }
+        teams[i] = s
+        if focused === old { focused = s }
+        old.terminate()
     }
 }

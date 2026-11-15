@@ -4,6 +4,349 @@ All notable changes to Claude Boss. Newest first.
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-11-15
+
+### Fixed
+- Test instances: the drive `scroll` action now also reaches scroll views inside other scroll views and inside sheets (READ, LOG).
+- Test instances: the drive `permission` action now works on a tile too narrow to show Claude Code's mode footer: it expands the tile while reading it, then puts it back. One Bash permission call runs at a time.
+- Test instances: the drive `spawn` action refuses a default folder outside the scratch folder; pass `dir=` to choose one.
+
+## [0.14.4] - 2026-11-15
+
+### Fixed
+- Review comments waiting to be typed into a team tile when the app quits or updates are now typed into that team once it resumes, instead of being lost. A team that exits before getting them gets them when you press RESUME. A comment already submitted into a team that is busy mid-turn is still lost at quit, as for the manager.
+
+## [0.14.3] - 2026-11-15
+
+### Added
+- `boss ask --list` prints the questions still pinned in the Q&A tab as JSON (id, question, options, task, team). A fresh manager now runs it at START DAY, so it knows what is already waiting on you and the ids your answers will carry, and doesn't ask again.
+
+## [0.14.2] - 2026-11-15
+
+### Fixed
+- A team whose start was interrupted by a dialog (an MCP approval, a late trust answer) now gets its brief typed once the dialog closes. Before, the brief was lost if the dialog was still up 10 seconds after the trust prompt.
+- Switching auto-trust on while a tile is red for "Trust this folder?" no longer risks choosing "No, exit": Claude Boss answers only when it can see where the cursor is, otherwise the tile stays red for you. A red tile you answer yourself always clears.
+- The release plan check now counts emoji plan marks such as `[⏳️]` as open steps, and refuses when a newer checklist sits under a "## Day 2 plan" style heading.
+
+## [0.14.1] - 2026-11-15
+
+### Fixed
+- Claude Boss no longer quits about 3 seconds after launch when every email in the email-watch queue has already been handled (0.13.77 and 0.14.0 crashed on every launch then).
+- A rare crash when Claude Boss scanned for leftover processes and found one started with no arguments.
+
+### Changed
+- Releases now launch the built app with an email queue that has nothing left to pin and require it to stay up, so a crash at launch cannot ship again.
+
+## [0.14.0] - 2026-11-15
+
+First community release. Sums up 0.13.66 to 0.13.77 (details in their entries below), plus corrected privacy and support docs.
+
+### Changed
+- Email watch: Claude Boss pins each new email under QUESTIONS by itself and keeps acked.txt current, so the manager no longer re-arms a Monitor. Emails stop at 15 open questions, leaving 5 slots for the manager and teams. An email is never pinned twice; when the slots are full, emails wait with an "Email not pinned" notice that counts them instead of being dropped. (0.13.75, 0.13.76)
+- The manager answers every chat message you type with at least a one-line acknowledgement and closes a pinned question your message settles. (0.13.72)
+- PRIVACY.md now lists the START DAY login check (gcloud and `claude mcp list`), the per-session token files, dragged-in images and the local preview server; SUPPORT.md names the current token files.
+
+### Fixed
+- Messages waiting for the manager (answers, run results, review comments, RESUME/START, AUTO-RECOVER) survive a quit or UPDATE and are typed into the resumed manager; START and RESTART begin clean. (0.13.67, 0.13.74)
+- Trust prompts: auto-trust clears a red tile when switched on, an exited tile stays exited, narrow tiles are handled, and the brief resend no longer presses Return in another dialog such as an MCP-server approval. (0.13.71, 0.13.73)
+- `boss plan-check` counts every checklist style and refuses a plan under a re-plan heading; the plan chip's ghost mark and popover are easier to read. (0.13.70, 0.13.71)
+- Question cards: long option labels wrap, and cards with many options scroll inside short tiles instead of covering the header. (0.13.69, 0.13.77)
+- An interactive `boss ask-run` waits up to 60 minutes and reports Ctrl-C or a closed window as exit 130 right away. (0.13.66)
+
+### Added
+- Developer test-instance tools: drive actions (`spawn`, `click card=`, `scroll`, `window width=`, `text size=`, `permission tile=`), `scripts/act`, and `scripts/test-instance.sh --seed-skills`. (0.13.68, 0.13.69, 0.13.77)
+
+## [0.13.77] - 2026-11-15
+
+### Fixed
+- Long AskUserQuestion option labels wrap onto more lines on the card instead of being cut with "…" or shrunk, at any TEXT size.
+
+### Added
+- Test-instance drive actions for teams proving UI changes: `spawn` (a test tile without the manager), `click card=<label>` (press a permission card's button or option), `scroll`, and `window width=`. `scripts/act` runs drive actions from zsh. The boss-test-instance skill says to check measured layout at TEXT 12 and 18.
+
+## [0.13.76] - 2026-11-15
+
+### Fixed
+- Email questions now stop at 15 open questions, so the last 5 of the 20 slots always stay free for the manager's and teams' own questions. Further emails wait until one is cleared.
+- The "Email not pinned" notice now says how many emails wait. Once dismissed it stays away until that number changes, and it goes away by itself when nothing waits.
+
+## [0.13.75] - 2026-11-15
+
+### Changed
+- With the email-watch module, Claude Boss now pins each new email under QUESTIONS by itself (checked every 15 seconds) and keeps acked.txt up to date. The manager no longer has to keep a Monitor armed on the queue and re-arm it every 30 minutes.
+- Email questions start with [mail n], their line in the queue. After a Later answer the manager asks again with `boss ask --later <n>`.
+
+### Fixed
+- An email is never pinned twice, also while a manager still runs the old prompt. With 20 questions open, new emails wait with an "Email not pinned" notice instead of being dropped.
+
+## [0.13.74] - 2026-11-15
+
+### Fixed
+- Answers, run results, review comments and RESUME/START task messages that were still waiting to be typed into the manager when the app quit or updated are now typed into the resumed manager, instead of being lost. Known limit: after a crash (not a quit), a message typed just before the crash may be typed a second time.
+- When the manager restarts (REMOTE toggle, failed start), a message it may already have received is no longer typed again into each new manager that day.
+- START and RESTART begin with a clean manager: they do not hand it the old manager's waiting answers or run results.
+
+## [0.13.73] - 2026-11-15
+
+### Fixed
+- Switching auto-trust on while a tile is red for the trust prompt now answers it and clears the red, instead of leaving the tile red.
+- An exited tile that was red for the trust prompt stays exited: the trust check no longer turns it back to "starting" or types the brief into it.
+- Auto-trust also finds the trust dialog in tiles under 6 columns wide, where the dialog wraps past 80 lines.
+- The 15-second wait after auto-trust answers is no longer thrown off by a change of the Mac's clock.
+
+### Changed
+- `boss plan-check` and tile names share one rule for the test prefix, so they cannot drift apart.
+
+## [0.13.72] - 2026-11-15
+
+### Changed
+- The manager now answers every chat message you type to it with at least a one-line acknowledgement, never "No response requested". When your message settles a question it pinned, it closes that question, and pins only the part still open.
+
+## [0.13.71] - 2026-11-13
+
+### Fixed
+- The brief resend after a trust prompt no longer types into another open dialog. Before, it pressed Return in an MCP-server approval dialog, which chose "Continue without" for you. The tile now waits ("Stuck at startup") until you answer the dialog.
+- The red "Trust this folder?" tile reads only the dialog on screen now, not trust text left in the scrollback above a later dialog.
+- `boss plan-check` (the release gate) counts `* [ ]`, `+ [ ]` and `1. [ ]` checklist items, and the tile shows them too. It refuses when the newest checklist is under a re-plan heading (`## Revised plan`, `## 2026-11-14 updated plan`) or a quoted `> ## Plan`. A callout inside the real plan, `## Test plan` and `## Rollback plan` do not block it.
+- `boss plan-check test-x` in a tagged test instance finds the same log the tile uses (`test-ab-x`), not `test-ab-test-x`.
+
+## [0.13.70] - 2026-11-13
+
+### Fixed
+- The plan chip's ghost mark (where the fill stood before the plan grew) is now a tick through the chip's top and bottom edges on normal tiles, easy to see instead of a notch in the border; red and yellow tiles keep it inside the chip.
+- The plan popover shows long steps on up to 3 lines (full text on hover) instead of cutting them at one, at every TEXT size, and the footer wraps so the path is no longer cut off.
+- The boss-test-instance skill (developers) no longer tells agents to delete the test app's shared settings, which parallel test instances use.
+
+## [0.13.69] - 2026-11-13
+
+### Fixed
+- A question card (AskUserQuestion) with several options no longer grows past a short or narrow tile and covers the tile's header: only the question and its options scroll, and SEND and IN TERMINAL / DENY / READ stay visible.
+
+### Added
+- Test-instance drive actions (developers): `text size=<9-18>` sets TEXT size, and `permission tile=<name>` makes a real Bash permission card (switches the tile to manual mode first), or `tool=ask` an AskUserQuestion card.
+
+## [0.13.68] - 2026-11-13
+
+### Added
+- `scripts/test-instance.sh --seed-skills <scratch dir>` (developers): seeds the test account with synthetic skills in every SKILLS-sheet state (on, off, name-only, slash-only, hidden in Boss, a disabled plugin, and the synced skill `anthropic-skills:pptx` turned off), and `--stop` puts the test account back. Only one instance can be seeded at a time. Work bundle only.
+
+## [0.13.67] - 2026-11-13
+
+### Fixed
+- An AUTO-RECOVER message still waiting for the manager when you quit Claude Boss or run UPDATE is no longer lost: the resumed manager gets it once its prompt is ready. Messages about teams that did not come back are dropped, and a new day starts without them.
+
+## [0.13.66] - 2026-11-13
+
+### Fixed
+- An interactive `boss ask-run` (the Terminal window, e.g. a login) now waits up to 60 minutes instead of 10 before giving up, and then tells the manager "no exit code after 60 min: the command in the Terminal window is still running" instead of a bare timeout.
+- Pressing Ctrl-C in that Terminal window, or closing it, now reports exit 130 to the manager right away instead of leaving it waiting.
+
+## [0.13.65] - 2026-11-13
+
+### Fixed
+- Auto-trust now answers Claude Code's "trust this folder?" prompt in the narrowest tiles (15 tiles on a small window, ~6 columns), where the prompt shows only "No, exit". With auto-trust off, those tiles now turn red as they should.
+- Auto-trust answers each prompt once. If the prompt is still up 15 s later, the tile turns red for you instead of the app pressing more keys (a second arrow would land back on "No, exit").
+- The brief is no longer typed into a trust prompt that is still open, which could pick "No, exit" and close the session.
+
+## [0.13.64] - 2026-11-13
+
+### Fixed
+- `boss plan-check` (the release gate) now refuses when the newest plan checklist sits under a heading the tile ignores (`### Plan`, `## Plan: B`), instead of passing on an older ticked plan. Retitle it `## Plan`.
+- `boss plan-check <team>` finds home and test logs (`home-<team>`, `test-<team>`): the app now gives every session `BOSS_TEAM_PREFIX`. A session started before this update gets exit 2 and a hint: restart the tile or pass the log path.
+- Lines like `- [1] link` no longer count as plan steps on the tile; the gate still treats them as open.
+- REFUSE shows each open review item with its real mark (`[/]`, `[?]`), not `[ ]`.
+
+### Changed
+- boss-release skill: after any merge, check your CHANGELOG section is still there.
+
+## [0.13.63] - 2026-11-13
+
+### Changed
+- boss-release skill: fetch origin again right before the version bump, and run `swift build` plus `./scripts/test.sh` after any merge of origin/main (a clean merge can still drop a closing brace) before committing it.
+- boss-test-instance skill: a "Stuck tile" recipe for proving auto-recover with `BOSS_RECOVER_SECONDS` (a long python sleep with an explicit Bash timeout, or SIGSTOP on the team's own process), with the real end-to-end timings.
+
+## [0.13.62] - 2026-11-13
+
+### Added
+- SKILLS sheet shows what each skill does in a Boss session: ON, ALWAYS ON (Boss's own skills), NAME ONLY and SLASH ONLY (from skillOverrides in ~/.claude/settings.json), OFF, HIDDEN IN BOSS (SETTINGS > HIDE SKILLS IN BOSS) and PLUGIN OFF (a plugin turned off in enabledPlugins, now listed instead of left out). Skills that are off are dimmed and listed after the ones that are on.
+- SKILLS header counts them ("108 skills · 68 on · 40 off"); ALL / ON / OFF buttons in the footer filter the list. NAME ONLY and SLASH ONLY count as on.
+- Synced claude.ai skills are listed as `anthropic-skills:<name>`, the name sessions use.
+- Test instances: a drive action `sheet viewer=SKILLS [filter=on|off]` opens a manager-column sheet.
+
+## [0.13.61] - 2026-11-13
+
+### Added
+- Auto-recover covers mid-turn hangs: a working tile with no hook and no transcript write for 5 minutes (30 while a tool call is still open) enters the same ladder (nudge 10 minutes later, restart 5 minutes after that if nothing answers).
+- SETTINGS: "Auto-recover stuck teams" toggle (on by default).
+
+### Fixed
+- An AUTO-RECOVER line queued for the manager is no longer lost when the manager relaunches (START, REMOTE, auto-mode retry): it is typed into the new one once its prompt box shows, if that team still runs.
+- SETTINGS: a drive action `settings` opens the SETTINGS sheet in a test instance.
+
+## [0.13.60] - 2026-11-13
+
+### Added
+- `boss plan-check <team | log path>`: the release gate as a command. It reads a team's log with the same parser as the tile's plan chip and prints OK only when every review item in the last `## Plan` is ticked `[x]`, otherwise REFUSE and the open items. Any session may run it. The boss-release skill now calls it instead of its own awk, so the gate and the tile can no longer disagree.
+
+### Changed
+- A plan heading may carry a note, like `## Plan (v2)`; it starts a new plan on the tile. A checklist line with an unusual mark such as `[?]` or `[/]` now counts as an open step instead of being skipped.
+
+## [0.13.59] - 2026-11-13
+
+### Added
+- Plan history on the tile's plan chip. When a team adds steps to its plan, a "+N" shows next to the chip and a small mark on the chip's bottom edge shows where the fill was, for 10 minutes (at 5x3 only the mark shows). Steps added after the app first saw the plan carry a boxed "new" tag in the checklist, and its footer says "+N added HH:mm". Ticking, reflowing or renumbering a step does not count as new. The app remembers this only while it runs: after a restart the plan as it stands is the new starting point.
+
+## [0.13.58] - 2026-11-13
+
+### Fixed
+- A red tile's permission card no longer cuts its buttons to "A…" / "D…" on narrow tiles: they wrap to two rows, and on the narrowest (~96pt) tiles stack one per line with full labels.
+- The plan popover now resizes right away when you fold or unfold "✓ N done", instead of seconds later with blank space or hidden rows; its rows also scale with the TEXT size.
+
+## [0.13.57] - 2026-11-13
+
+### Changed
+- The contributor skills `boss-test-instance` and `boss-release` now have one source, the repo's `.claude/skills/`. The test-instance skill lists the `afk`, `peek`, `type` and UPDATE drive actions and says how to prove UPDATE end to end. The release skill says how to resolve the VERSION and CHANGELOG conflict when two teams release at once, without losing the other team's entry.
+
+## [0.13.56] - 2026-11-13
+
+### Added
+- `scripts/test-instance.sh --seed` writes the synthetic scratch vault (Tasks.md, Rules.md, a log) and config.json, and `--stop` quits the instance and deletes its scratch dir (only a dir the script created). Teams no longer hand-copy that block.
+
+### Changed
+- Parallel test instances no longer share tile names or the preview port: tiles are `test-<tag>-<team>` and each instance gets its own free preview port; the script prints both. Team names there fit in 14 characters, and the spawn error says so.
+
+## [0.13.55] - 2026-11-13
+
+### Fixed
+- With AFK on, a run popup (such as START DAY's login renewal) no longer appears or brings the window forward, so it no longer times out with nobody there. It waits, the title bar shows "RUN WAITING", and it appears with the window raised when AFK goes off.
+
+### Added
+- Test instances: an `afk` drive action toggles AFK and reports how many run popups are waiting.
+
+## [0.13.54] - 2026-11-13
+
+### Changed
+- The boss-release skill refuses to bump the version or tag until the fresh review item in the team's `## Plan` is ticked: a check in the skill reads the team log and prints OK, or REFUSE with the review items still open.
+
+## [0.13.53] - 2026-11-13
+
+### Fixed
+- `scripts/test-instance.sh` prints the test manager's real name: `BOSS_TEST_ID` is lowercased and cleaned the same way the app does it, and ids up to 24 characters stay distinct.
+- The `width` drive action saves the clamped width, so a huge value no longer carries over to other test instances.
+- The boss-release skill's retry steps after a rejected push now fit the merge flow.
+
+## [0.13.52] - 2026-11-13
+
+### Changed
+- Test instances started with `scripts/test-instance.sh` name their manager `mgr-test-<id>` (`BOSS_TEST_ID`, or a checksum of the scratch path; the script prints the name), so parallel test instances no longer share a manager name or each other's messages.
+
+### Added
+- Test drive action `width manager=<px>` sets the manager column width live (the tiles take the rest), so testing tile widths needs no relaunch.
+- The boss-release skill now says merge origin/main, never rebase.
+
+## [0.13.51] - 2026-11-13
+
+### Fixed
+- Auto-recover now really restarts a hung team tile: a nudge the tile could not take (its screen stopped updating) no longer keeps it from being recovered, and the new session launches in the same slot as soon as the old process is gone. Before, the old tile was closed but the new one never started.
+
+## [0.13.50] - 2026-11-13
+
+### Fixed
+- Red (needs-you) tiles on a narrow matrix (5x3, about 122pt or less) keep their ≡ ⤢ × buttons: the NEEDS YOU label shrinks instead of pushing them out. At about 96pt a tile no longer spills over the next column: its footer then shows only the cost and the approve-all switch. Wider tiles look as before.
+
+## [0.13.49] - 2026-11-13
+
+### Added
+- Auto-recover for stuck teams: a team tile that sits idle 10 minutes while its Tasks.md task is still `[/]`, and that is not waiting on you (no question, permission, dialog, held message or running subagent), gets one `[BOSS] NUDGE` asking it to continue from its log, say in one line what it waits on, or report DONE. If the nudge gets no answer at all within 5 minutes and its transcript is not being written, the tile restarts in the same slot with its original brief, once per team and task per app run, and the manager gets one line naming the tile and what its screen showed. A team that answered but stays idle is never restarted: the manager is told instead. Nothing happens after FINISH, on a closed day or during RESTART.
+
+## [0.13.48] - 2026-11-13
+
+### Added
+- `boss task <id>` lets the manager change one Tasks.md line by its `^t....` ID (status, title, team, dir, waiting, note, or append a note) instead of hand-editing the file, and `boss task add --title ...` adds a line (after the last task, or first with `--top`) and prints it with its new ID. The ID always stays last and lines it did not touch stay exactly as they were. A value containing "|", a line break or an ID token is refused and nothing is written, so a task can no longer vanish from the tabs because of a stray "|". A [?] task must have a waiting field, and moving a task off [?] drops it.
+
+## [0.13.47] - 2026-11-13
+
+### Changed
+- The 7 Boss skills (`plan`, `review-page`, `mockup`, `explainer`, `design-qa`, `context-cost`, `trigger-test`) now ship inside the app as the `boss` plugin. Every Boss session (manager and teams, also on resume) loads them as `boss:plan`, `boss:mockup` and so on, always the version that matches the app. They are no longer starter skills to install, and the team prompt now says `boss:plan`.
+- Copies `boss starter install` put in your skills folder in 0.13.44 are switched off inside Boss sessions as long as you have not edited them; your normal Claude still sees them. Edited or your own same-named skills stay listed next to the `boss:` ones, and `boss starter` says so.
+- `context-cost` keeps its snapshots in `~/.cache/context-cost` (the app bundle is read-only). `context-cost` and `trigger-test` load the boss plugin in their test runs. Outside Boss, a global skill with the same bare name as a `boss:` one is counted together with it by `trigger-test`.
+
+### Added
+- SETTINGS > HIDE SKILLS IN BOSS: global skill names (space separated) that Boss sessions do not load, for example your own older copies of the Boss skills. Your normal Claude keeps them. `boss:` names are ignored there.
+
+## [0.13.46] - 2026-11-13
+
+### Fixed
+- RESUME in a waiting task's sheet now keeps the sheet open when the message did not reach the manager, like START, so the failure shows instead of looking sent.
+
+### Added
+- Test instances (for developers): new drive actions `click tile=<name>` (the title click that pins the plan checklist), `click target=done` (fold or unfold the done steps) and `key key=esc` (Esc), so pin, unfold and Esc can be proven without Accessibility. `task-start` now refuses while the task's tile runs, as the sheet hides START then.
+- `scripts/test-instance.sh` pre-trusts the scratch folder in the test account, so the test manager and its teams start without Claude Code's folder-trust prompt. The boss-test-instance skill also gained a recipe for checking `boss` CLI output from a test instance.
+
+## [0.13.45] - 2026-11-13
+
+### Fixed
+- The plan checklist (hover a tile title, or the expanded tile's right rail) is readable on long plans: open steps come first, done steps fold into a "✓ N done" row you click to unfold, and in the popover each step is one line (hover a step for its full text; the rail shows it wrapped). The list scrolls inside a fixed height.
+- Click a tile's name or its plan chip to pin the checklist open, so you can move the mouse into it and scroll. Esc or a click outside closes it. Clicking the rest of the title bar still expands the tile.
+- START in a task sheet no longer appears while a tile for that task is already running but has not written its log yet, so it cannot spawn a second team. When the send to the manager fails, the sheet now stays open instead of closing as if it worked.
+
+## [0.13.44] - 2026-11-13
+
+### Added
+- Starter skills: `plan`, `review-page`, `mockup`, `explainer`, `design-qa`, `context-cost` and `trigger-test` join the starter kit, generic (no personal paths or names; the Taste file and live preview are described as the Claude Boss features they are). Installed only after you say yes, like the others; your own copies (no `.boss-version`) or edited ones are never overwritten.
+- Skill dependencies: a starter skill's optional `REQUIRES` file names the bundled skills it loads. `boss starter install` then says which of them are not installed, and the manager offers them (mockup and explainer use review-page and design-qa, which use readable-text).
+- Starter task "Add recommended team rules" (`team-rules` guide): the manager offers the working rules that proved useful (skill map per step, end-of-task skill review, disable don't delete, language choice in plans, review-line cleanup at done, smallest change) and appends only the ones you pick. Existing users get it with "add the starter tasks".
+- Optional module `prepush-gate`: a git pre-push hook that runs gitleaks on the commits you are about to push and on your uncommitted files, and blocks the push on a finding. Repos' own hooks keep running. See Optional modules.
+- Contributor skills `boss-test-instance` and `boss-release` in the repo's `.claude/skills/`.
+
+## [0.13.43] - 2026-11-13
+
+### Fixed
+- Test instances: `act shot` again includes a tile's plan popover, now also on top of an open sheet. In 0.13.42 the window order fix dropped popovers, which macOS leaves out of its window order list.
+## [0.13.42] - 2026-11-13
+
+### Fixed
+- UPDATE no longer stops with "another build is running" when a team is building in the background. It waits for that build to end (it checks every 5 s, for up to 20 minutes, and the log says what it is waiting for), then carries on. After a failed update, clicking UPDATE FAILED opens the log with a RETRY button, and a successful retry clears the badge. Before, the click only reopened the old log file.
+
+### Added
+- Test instances only: teams can prove UI changes without Accessibility. `swift scripts/test-drive.swift act <scratch> <action>` opens a task's LOG or TASK sheet, presses START, shows a tile's plan popover, expands or collapses a tile, reads or types into a terminal, drives UPDATE, and saves a screenshot of the window with its sheet and popover. Your own app never has these actions: they need BOSS_VAULT, which the real app refuses to start with.
+
+## [0.13.41] - 2026-11-13
+
+### Added
+- START DAY login check. Before spawning teams the manager runs `login-check.py` (python3 stdlib, bundled; never prints a token): one line each for gcloud, application-default credentials and the MCP connectors (Gmail, Slack, Atlassian, Calendar), with how long ago an expired login ran out. If any gcloud login expired, ONE interactive ask-run popup renews them all and START DAY goes on meanwhile; connectors that need a login are named in the plan. Network errors show as ERROR or FAILED, not as expired. Test instances skip it.
+
+### Changed
+- REVIEW: a done `[x]` task keeps its unticked review items in the chip and the REVIEW tab; ticked ones stay hidden. Only a cancelled `[-]` task still needs "(needs <name>)" on the line. On upgrade, older done tasks whose logs still have unticked lines show up in REVIEW until they are ticked.
+
+## [0.13.40] - 2026-11-13
+
+### Added
+- Task detail view. Clicking a task with no team log (no team, or a team named but never run) no longer says "No log yet". It opens a TASK sheet with the full title, status, team, project dir, notes (text after ` - ` in the dir field), what it waits on, the pinned questions linked to it, and the Goals.md goal it serves. The goal is found when the line says `goal <n>`. Tasks with a log open the log as before. Starter tasks keep their note and ASK MGR TO DO THIS NOW.
+- START on that sheet, for todo tasks and running tasks with no team name. It types `[BOSS] START task <id>: <title>` into the manager and closes the sheet. It shows SENT TO MGR… until the manager acts, like RESUME. The manager prompt says what to do with it: name a team if needed, set it to [/], write the brief with the skill map, spawn. The prompt also tells the manager to write `goal <n>` on tasks that serve a goal.
+
+## [0.13.39] - 2026-11-13
+
+### Added
+- FINISH DAY daily self-review ("we improve ourselves every day"). After the teams confirm LOGGED, the manager runs `daily-review.py`, a small Python helper (stdlib only, bundled in the app). It digests that day's Claude Code sessions of this account (only that day's lines, even in long sessions) and the team logs into about 100 lines: repeated commands, files edited 3+ times, permission blocks, expired logins, your corrections (including ANSWER texts) and skill-review notes. The manager writes `## Daily review YYYY-MM-DD` to its log (at most 5 findings, each with evidence and a fix) and adds the fixes to Tasks.md as todo lines ending "(from daily review)". It never edits rules, skills or settings that night. After midnight the review covers the day being closed. The FINISH message to the manager now says so.
+- START DAY: the manager's plan names the open "(from daily review)" tasks.
+
+## [0.13.38] - 2026-11-13
+
+### Added
+- Plan progress on every team tile. Teams keep a `## Plan` checklist in their log (`- [ ]` lines, ticked `- [x]` as they go). The tile title shows a done/total chip that fills left to right: green on ink title bars, an ink chip that fills with paper on red and yellow ones (the text flips colour at the fill edge). The line under the title shows the current step instead of the path ("▸ 3. step"; red tiles: "■ waiting on <you> · step"; "✓ plan done" at the end). Hovering the title opens the checklist; an expanded tile shows it as a rail on the right. The count can go backwards when a team adds steps. A team without a plan looks as before. The last `## Plan` section in the log counts; `[-]` items count as done.
+- `boss list` gives each tile `planDone`, `planTotal` and `currentStep` (left out when the team has no plan).
+- Team prompt: plan with the 'plan' skill, keep the `## Plan` checklist ticked, start every later log entry under a new `##` heading, follow the brief's skill map, and run the skill review before DONE.
+
+## [0.13.37] - 2026-11-13
+
+### Added
+- Stable task IDs: every Tasks.md task line now ends with a permanent ID, ` ^t` plus 4 letters or digits (for example `^tk7q2`), written as an Obsidian block ID so reading view hides it. The app adds one to any line without it when it reads Tasks.md. It re-reads the file just before writing and skips the write if anyone changed the file in between. The ID survives reordering, renames and status changes. A copy-pasted line gets a fresh ID, and a line whose token was deleted gets its old ID back.
+- `boss ask --task` and `boss answer --task` take the ID. A plain number still works and means the position. The RESUME, ANSWER and STARTER messages, Q-closed and ANSWER Q messages, the REVIEW and ANSWER sheet headers and log headings (`## Question for <you> (task tk7q2)`) all use the ID.
+
+### Fixed
+- A pinned question no longer closes on the wrong task when Tasks.md lines move. Questions already pinned by position are moved to the task's ID once, by title.
+
 ## [0.13.36] - 2026-11-11
 
 ### Fixed
@@ -154,7 +497,7 @@ All notable changes to Claude Boss. Newest first.
 ### Fixed
 - A failing update check is now visible: after 3 failed checks in a row the title bar shows UPDATE CHECK FAILED; click for the reason.
 - Your own status line keeps rendering wherever your settings.json `statusLine.command` points, not only at `~/.claude/statusline.sh`.
-- The held-message popover says "you" instead of "Peter".
+- The held-message popover says "you" instead of the user's name.
 
 ### Docs
 - README: new Uninstall section listing everything Claude Boss puts on a Mac; PRIVACY.md links to it.
@@ -162,12 +505,12 @@ All notable changes to Claude Boss. Newest first.
 ## [0.13.11] - 2026-11-05
 
 ### Fixed
-- Courier: a prompt Peter sends while the manager is busy no longer leaves his next Ctrl+S stash at risk. Its submit reaches the app only when claude gets to it, maybe after he stashed a new draft, and that used to count as "stash gone". Now his own Enter on a draft clears the flag.
+- Courier: a prompt the user sends while the manager is busy no longer leaves their next Ctrl+S stash at risk. Its submit reaches the app only when claude gets to it, maybe after they stashed a new draft, and that used to count as "stash gone". Now their own Enter on a draft clears the flag.
 
 ## [0.13.10] - 2026-11-05
 
 ### Fixed
-- Courier no longer risks overwriting Peter's own Ctrl+S stash. A note sent while the manager was busy reports its submit only when claude gets to it; that late report used to count as Peter submitting, so a later note could press Ctrl+S over his stash. The courier now recognises its own notes by their text.
+- Courier no longer risks overwriting the user's own Ctrl+S stash. A note sent while the manager was busy reports its submit only when claude gets to it; that late report used to count as the user submitting, so a later note could press Ctrl+S over their stash. The courier now recognises its own notes by their text.
 
 ## [0.13.9] - 2026-11-05
 
@@ -227,7 +570,7 @@ All notable changes to Claude Boss. Newest first.
 ## [0.13.1] - 2026-11-04
 
 ### Fixed
-- Leaderboard PROJECT tab groups git worktrees under their repository instead of listing each folder: claude-boss-m3, claude-boss-qa and the others count as claude-boss, and v3/cockpit-pr-1 counts as cockpit. Each session folder resolves to its main checkout from git's own files. A deleted folder still folds while the repo's git metadata lists it, and the resolved repo is saved in state.json, so removing a worktree later keeps its usage under the repo. Hover a PROJECT row to see the worktrees folded in. A plain repo that encloses a folder (like ~/Local Dev) does not claim it. TEAM and MODEL are unchanged.
+- Leaderboard PROJECT tab groups git worktrees under their repository instead of listing each folder: claude-boss-m3, claude-boss-qa and the others count as claude-boss, and web/webapp-pr-1 counts as webapp. Each session folder resolves to its main checkout from git's own files. A deleted folder still folds while the repo's git metadata lists it, and the resolved repo is saved in state.json, so removing a worktree later keeps its usage under the repo. Hover a PROJECT row to see the worktrees folded in. A plain repo that encloses a folder (like ~/Local Dev) does not claim it. TEAM and MODEL are unchanged.
 
 ## [0.13.0] - 2026-11-04
 
@@ -306,7 +649,7 @@ All notable changes to Claude Boss. Newest first.
 - Dropping files or images onto the manager column works again after START (or any manager swap). The manager's drop target kept pointing at the old, ended manager session and refused every drop until the app was relaunched; the old manager's dead terminal also stayed inside it.
 - UPDATE applies exactly the ref it checked (`git merge --ff-only <ref>`) instead of `git pull --ff-only`, which failed with "no tracking information" on a branch without an upstream.
 - A "Claude Boss Dev" certificate that exists but is not trusted no longer aborts `install.sh`: `bundle.sh` signs ad-hoc then, and `make-signing-cert.sh` says how to fix it instead of "nothing to do".
-- Text a colleague or their manager sees no longer says "Peter": the `boss` help, the ask-run queue error, and the answer and review sheets fall back to "you". Teams are told to append a session note only if they have a /log skill.
+- Text a colleague or their manager sees no longer says the owner's name: the `boss` help, the ask-run queue error, and the answer and review sheets fall back to "you". Teams are told to append a session note only if they have a /log skill.
 - `install.sh` creates or repairs a per-user self-signed "Claude Boss Dev" signing certificate on its first Terminal run (no admin; `BOSS_NO_SIGNING_CERT=1` skips it), so a colleague's privacy grants survive every UPDATE. UPDATE never creates it, it only warns. `make-signing-cert.sh` re-trusts an existing untrusted certificate instead of asking you to delete it.
 - Info.plist has usage strings for the privacy prompts child sessions can trigger (Apple Events, microphone, camera, Documents/Desktop/Downloads, removable and network volumes, local network, contacts, calendars, reminders, photos), saying a session asked and the app itself never does.
 - UPDATE stops with a clear message when the app's source folder is no longer a git clone of claude-boss (moved, deleted, ZIP, other remote) instead of saying "Already on the latest version". It fetches the remote of its ref, not always `origin`, and no longer overrides your own `core.sshCommand` (1Password and similar agents).
@@ -354,7 +697,7 @@ All notable changes to Claude Boss. Newest first.
 - REVIEW: Markdown and text items (`.md`, `.markdown`, `.txt`) open inside the app in a DOCUMENT sheet, rendered like LOG / RULES / CHANGELOG, with OPEN IN APP and MARK REVIEWED. Standalone image lines render when the image is under your home folder; web links open in the browser, `file://` links do nothing.
 
 ### Changed
-- Done tasks (`[x]`) stop counting in the REVIEW chip and tab, unless the item line says "(needs Peter)". Their items stay visible in LOG and the REVIEW sheet.
+- Done tasks (`[x]`) stop counting in the REVIEW chip and tab, unless the item line says "(needs <user>)". Their items stay visible in LOG and the REVIEW sheet.
 
 ### Changed
 - `scripts/install.sh` installs into `/Applications` when it is writable without sudo (admin users), else into `~/Applications` with a one-line note. UPDATE, its green dot and the relaunch use whichever of the two holds the app (with both, the one installed last); the tooltip names the real folder. An old `~/Applications` copy is left in place.
@@ -388,10 +731,10 @@ All notable changes to Claude Boss. Newest first.
 ### Added
 - Idle mascot scene 10, "head banging…": the crab backs up, charges and bonks a pixel brick wall (wall jolts, "!", circling stars, dust); a crack grows over three bonks, then the wall resets.
 - Title-bar messages can be dismissed (click or ×). Info and warnings fade after 60 s, errors stay. A "!N" counter opens the last 20 with times, and a repeat of the same message replaces the old one.
-- Documents for review: a team lists screenshots, PDFs, reports or folders under "## For Peter to review" in its log (`- [ ] /absolute/path — note`). The task row shows a red REVIEW n chip and a REVIEW tab filters to those tasks. The REVIEW sheet lists each item with a thumbnail, note, size and date; click opens it with its default app (folders in Finder), OPEN ALL opens every waiting one, the checkbox writes `[x]` back to the log. Only files under your home folder open; executables and app bundles are revealed in Finder, never run.
+- Documents for review: a team lists screenshots, PDFs, reports or folders under "## For <user> to review" in its log (`- [ ] /absolute/path — note`). The task row shows a red REVIEW n chip and a REVIEW tab filters to those tasks. The REVIEW sheet lists each item with a thumbnail, note, size and date; click opens it with its default app (folders in Finder), OPEN ALL opens every waiting one, the checkbox writes `[x]` back to the log. Only files under your home folder open; executables and app bundles are revealed in Finder, never run.
 - Draggable divider between the manager and the matrix (triangle grip, double-click resets, width remembered).
 - QUESTIONS FOR YOU strip pinned above the manager terminal, fed by `boss ask --question ... [--options a|b|c] [--task n]` (and `--done <id>`). Clicking one opens the answer sheet; SEND types `[BOSS] ANSWER Q<id> ("<question>"): ...`. Questions survive relaunch and keep the manager column red.
-- ANSWER on a [?] task opens a sheet with the question in large type, quick-answer buttons from the team log's "## Question for Peter" block, and a multi-line box (Cmd+Enter sends); a task waiting on someone else offers RESUME instead.
+- ANSWER on a [?] task opens a sheet with the question in large type, quick-answer buttons from the team log's "## Question for <user>" block, and a multi-line box (Cmd+Enter sends); a task waiting on someone else offers RESUME instead.
 - Alternate app icons in assets/icon (the app icon is unchanged); switch with `scripts/set-icon.sh <0-6|8|crown>` then `scripts/install.sh`.
 
 ## [0.5.0]
@@ -410,13 +753,13 @@ All notable changes to Claude Boss. Newest first.
 ## [0.4.0]
 
 ### Added
-- WAIT tasks say what they wait on: optional 4th field in Tasks.md, `- [?] Title | team | /dir | waiting: Peter - decide who owns the fix`. The row shows "waiting on <who>: <what>" (Peter in red), "waiting on: unknown - ask mgr" when missing. Old 3-field lines still work.
+- WAIT tasks say what they wait on: optional 4th field in Tasks.md, `- [?] Title | team | /dir | waiting: <user> - decide who owns the fix`. The row shows "waiting on <who>: <what>" (the user in red), "waiting on: unknown - ask mgr" when missing. Old 3-field lines still work.
 - RESUME and ANSWER… buttons on [?] rows and in the task's log sheet; they type `[BOSS] RESUME task <n>: <title>` / `[BOSS] ANSWER task <n>: <text>` to the manager, whose prompt now handles both.
 
 ## [0.3.0]
 
 ### Added
-- `boss ask-run`: the manager asks Peter to run a command via a popup (RUN / COPY / CANCEL); the result is typed back to the manager.
+- `boss ask-run`: the manager asks the user to run a command via a popup (RUN / COPY / CANCEL); the result is typed back to the manager.
 - Idle mascot v2: Clawd-style crab (redrawn, 8x6 block, square eyes, arm nubs, stubby legs) and four new scenes: typing on a laptop, lightbulb idea, strolling, peekaboo over a laptop lid.
 - Each tile title and the manager header show the session's model ("boss-askrun · Sonnet 5.5"), updated from the status line.
 

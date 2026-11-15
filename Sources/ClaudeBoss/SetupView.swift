@@ -13,6 +13,9 @@ final class SetupDraft: Identifiable {
     var approveAllMinutes: String
     var autoTrust: Bool
     var gcloud: Bool
+    var autoRecover: Bool
+    /// SETTINGS: global skill names hidden inside Boss sessions, as typed.
+    var hiddenSkills: String
     var rules = ""
     /// First run: seed the starter-kit tasks into the new Tasks.md. Opt-in, offered first in the first-run list.
     var starter = false
@@ -29,6 +32,8 @@ final class SetupDraft: Identifiable {
         approveAllMinutes = String(c.approveAllMinutes)
         autoTrust = c.autoTrust
         gcloud = c.gcloud
+        autoRecover = c.autoRecover
+        hiddenSkills = c.hiddenSkills.joined(separator: " ")
     }
 
     /// Keeps the fields the sheet does not show (notesRoot, blockedDirs).
@@ -40,6 +45,8 @@ final class SetupDraft: Identifiable {
         c.approveAllMinutes = Int(approveAllMinutes.trimmingCharacters(in: .whitespaces)) ?? 0   // 0: refused by problem()
         c.autoTrust = autoTrust
         c.gcloud = gcloud
+        c.autoRecover = autoRecover
+        c.hiddenSkills = parseSkillNames(hiddenSkills)
         // A new workspace has no Obsidian vault around it: links resolve inside it.
         if workspace != base.workspace { c.notesRoot = nil }
         return c
@@ -68,6 +75,8 @@ extension Store {
         } else {
             // A new workspace folder needs its starter files; never overwrites existing ones.
             do { try files.seedVault() } catch { self.error = String(localized: "Setup failed: \(error.localizedDescription)") }
+            // Rewrites the session settings (hidden skills) for sessions started from now on.
+            if port > 0 { do { try files.writeSessionSettings(port: port) } catch { self.error = String(localized: "Setup failed: \(error.localizedDescription)") } }
         }
         return nil
     }
@@ -102,8 +111,11 @@ struct SetupSheet: View {
                     TextEditor(text: Binding(get: { draft.rules }, set: { draft.rules = $0 }))
                         .font(Theme.mono(11)).scrollContentBackground(.hidden).padding(4).boxed().frame(height: 80)
                 } else {
+                    toggle("Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies at once)", \.autoRecover)
                     field("APPROVE ALL MINUTES", "a tile's APPROVE ALL switches itself off after this long (1–1440)",
                           \.approveAllMinutes)
+                    field("HIDE SKILLS IN BOSS", "global skills Boss sessions do not load (names, space separated); your normal Claude keeps them. Boss's own skills are boss:plan, ...",
+                          \.hiddenSkills)
                     Text("Standing rules: EDIT RULES in the manager column. A test instance (BOSS_VAULT) ignores the workspace.")
                         .font(Theme.mono(10)).foregroundStyle(Theme.mute).padding(.top, 6)
                     HStack(spacing: 8) {
@@ -133,7 +145,7 @@ struct SetupSheet: View {
             }
             .padding(10)
         }
-        .frame(width: 560, height: firstRun ? 580 : 530)
+        .frame(width: 560, height: 580)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
         // The first-run sheet cannot be dismissed: nothing works without a config.

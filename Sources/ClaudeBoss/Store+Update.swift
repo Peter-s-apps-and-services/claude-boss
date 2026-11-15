@@ -3,11 +3,11 @@ import Foundation
 import Observation
 import BossCore
 
-/// UPDATE: pull + build in the background while the app stays usable, then RELAUNCH when Peter confirms.
+/// UPDATE: pull + build in the background while the app stays usable, then RELAUNCH when the user confirms.
 /// Origin newer (clean, fast-forwardable tree) -> git merge --ff-only + `install.sh --stage` into a staging
 /// folder (the installed app is not touched); the top bar then offers RELAUNCH TO vX, which runs
 /// `install.sh --staged` (copy only) and relaunches. The 30-min origin check only shows the dot; nothing
-/// is pulled or built until Peter clicks UPDATE (PRIVACY.md).
+/// is pulled or built until the user clicks UPDATE (PRIVACY.md).
 /// Never prompts for credentials, never stashes / resets / rebases.
 @MainActor @Observable
 final class Updater {
@@ -35,7 +35,11 @@ final class Updater {
     /// gets one: it would fetch, pull and build in the developer's checkout (M3 soak finding).
     /// A local pref written by scripts/install.sh, never baked into the bundle: a shared copy has none.
     private var repo: String? {
-        ProcessInfo.processInfo.environment["BOSS_VAULT"] != nil ? nil : UserDefaults.standard.string(forKey: "BossRepoPath")
+        // A test instance may point at a scratch clone (BOSS_TEST_UPDATE_REPO) to prove UPDATE end to end.
+        let env = ProcessInfo.processInfo.environment
+        // Only with a fake home too: install.sh installs into it (INSTALL_DIR), never /Applications.
+        guard env["BOSS_VAULT"] == nil else { return testUpdateRepo(env: env) }
+        return UserDefaults.standard.string(forKey: "BossRepoPath")
     }
     var hasRepo: Bool { repo != nil }
     private var ref: String { info?["BossRef"] as? String ?? "origin/main" }
@@ -114,7 +118,7 @@ final class Updater {
         switch phase {
         case .building: tooltip = String(localized: "\(me) · building v\(buildingVersion) in the background; keep working. Click for the build output.")
         case .ready: tooltip = String(localized: "\(me) · v\(readyVersion) is ready. Click to relaunch onto it; your sessions resume.")
-        case .failed: tooltip = String(localized: "\(me) · the update failed; the installed app was not touched. Click for the build log; Update… (⇧⌘U) tries again.")
+        case .failed: tooltip = String(localized: "\(me) · the update failed; the installed app was not touched. Click for the build log and RETRY.")
         case .idle:
             var parts: [String] = []
             if let a = available { parts.append(String(localized: "v\(a) is on origin")) }
@@ -167,12 +171,12 @@ final class Updater {
 
     func open() { if !running { log = "" }; sheetOpen = true; check() }
 
-    /// Top bar click: build output while building, confirm while ready, the log after a failure, else the sheet.
+    /// Top bar click: build output while building, confirm while ready, the log and RETRY after a failure, else the sheet.
     func topBarClick() {
         switch phase {
         case .building: sheetOpen = true
         case .ready: if !installing { confirmRelaunch() }
-        case .failed: NSWorkspace.shared.open(URL(fileURLWithPath: Updater.buildLog))
+        case .failed: sheetOpen = true   // the failed log, with RETRY
         case .idle: open()
         }
     }
@@ -194,10 +198,16 @@ final class Updater {
                 }
             }
             if let problem = Updater.repoProblem(repo, ref: ref) { return finish(.failed, "\nSTOPPED: \(problem)\n") }
-            let busy = Updater.run("/usr/bin/pgrep", ["-fl", Updater.buildPattern], cwd: repo)
-            if busy.status == 0 {
+            // Another build (a team's bundle.sh, a second UPDATE) shares the machine: wait for it instead of failing.
+            // ponytail: 5 s poll, max 20 min; a build lock file if waits ever overlap.
+            var waited = 0
+            while true {
+                let busy = Updater.run("/usr/bin/pgrep", ["-fl", Updater.buildPattern], cwd: repo)
+                guard busy.status == 0 else { break }
                 let what = busy.out.split(separator: "\n").first.map { String($0.prefix(80)) } ?? "?"
-                return finish(.failed, "\nSTOPPED: another build is running (\(what)). Try again when it is done.\n")
+                if waited >= 1200 { return finish(.failed, "\nSTOPPED: another build is still running after 20 min (\(what)). Press RETRY to try again.\n") }
+                if waited == 0 { say("Waiting for another build to finish (\(what))…\n") }
+                try? await Task.sleep(for: .seconds(5)); waited += 5
             }
             say("Checking origin and the installed app…\n")
             _ = Updater.git(repo, ["fetch", "--quiet", remoteName(ofRef: ref)])   // failure is fine: plan from what we know

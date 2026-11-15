@@ -230,7 +230,7 @@ private func json(_ s: String) -> Data { Data(s.utf8) }
 }
 
 @Test func teamPromptMentionsAutoModeOnlyWhenOn() {
-    var p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
+    var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
     #expect(teamPrompt(name: "t", task: "x", p).contains("auto mode is on"))
     p.autoMode = false
     let off = teamPrompt(name: "t", task: "x", p)

@@ -18,6 +18,9 @@ struct TileInfo: Codable {
     let state: String
     let waitingOn: String?
     let subagents: Int
+    let planDone: Int?
+    let planTotal: Int?
+    let currentStep: String?
 }
 
 /// HTTP routes: hooks and status line from every session, the `boss` API from the manager only.
@@ -42,6 +45,7 @@ extension Store {
         case ("POST", "/api/stop"): stop(req.body, reply)
         case ("POST", "/api/ask-run"): askRunRoute(req.body, reply)
         case ("POST", "/api/ask"): askRoute(req.body, reply)
+        case ("GET", "/api/asks"): reply.send(200, encode(asks))
         case ("POST", "/api/answer"): answerRoute(req.body, reply)
         case ("GET", "/api/answers"): reply.send(200, encode(answers))
         case ("POST", "/api/peek"): peek(req.body, reply)
@@ -50,6 +54,7 @@ extension Store {
         case ("GET", "/api/starter"): starterList(reply)
         case ("POST", "/api/starter/install"): starterInstall(req.body, reply)
         case ("POST", "/api/starter/tasks"): starterTasksRoute(req.body, reply)
+        case ("POST", "/api/task"): taskRoute(req.body, reply)
         default: reply.send(404, errorBody("no route \(req.method) \(req.path)"))
         }
     }
@@ -64,6 +69,7 @@ extension Store {
         }
         expireApproveAll()
         s.sawHook = true
+        s.lastHookAt = Date()
         guard p.hook_event_name == "PermissionRequest" else {
             applyEvent(p, to: s)
             reply.send(200)
@@ -75,7 +81,7 @@ extension Store {
         }
         let held = PendingPermission(tool: p.tool_name ?? "Tool", input: p.tool_input,
                                      suggestions: p.permission_suggestions, reply: reply)
-        // Claude Code gave up waiting (or Peter answered in the terminal): drop the box.
+        // Claude Code gave up waiting (or the user answered in the terminal): drop the box.
         reply.onGone = { [weak s] in
             s?.dialogOpen = true   // its own prompt may now be on screen
             s?.forget(held.id)
@@ -88,6 +94,7 @@ extension Store {
 
     /// Non-permission hook events: state machine plus dialog tracking.
     private func applyEvent(_ p: HookPayload, to s: Session) {
+        if !s.isManager { recover.hook(s.spec.name, prompt: p.hook_event_name == "UserPromptSubmit" ? p.prompt ?? "" : nil) }
         switch p.hook_event_name {
         case "SubagentStart":
             if let id = p.agent_id, s.subagents[id] == nil { s.subagents[id] = Date(); s.subagentsTotal += 1 }
@@ -115,14 +122,14 @@ extension Store {
         if p.hook_event_name == "UserPromptSubmit" {
             s.courier.promptSubmitted(p.prompt)
             // Typed straight into the terminal while the question was open (buttons report themselves).
-            if asked != nil, isPeterPrompt(p.prompt) { s.onAnswered?(s, p.prompt ?? "") }
+            if asked != nil, isUserPrompt(p.prompt) { s.onAnswered?(s, p.prompt ?? "") }
             s.question = nil
         }
         // So an open question survives a relaunch. UserPromptSubmit always saves: a YES/NO click
         // already cleared the question, so the compare alone would leave it in state.json.
         if s.question != asked || p.hook_event_name == "UserPromptSubmit" { persist() }
         // idle_prompt = sitting at an empty prompt: no dialog, not working. This also
-        // unsticks a session where Peter pressed Esc or denied in the terminal.
+        // unsticks a session where the user pressed Esc or denied in the terminal.
         if p.hook_event_name == "Notification", p.notification_type == "idle_prompt" {
             s.dialogOpen = false
             if s.pending.isEmpty { next = .idle }
@@ -172,8 +179,10 @@ extension Store {
             var waiting: String?
             waiting = t.reason
             if t.crashed { waiting = t.exitReason ?? "Session exited unexpectedly" }
+            let plan = plans[t.spec.name]
             return TileInfo(name: t.spec.name, dir: t.spec.dir, task: t.spec.task,
-                            state: t.label, waitingOn: waiting, subagents: t.subagents.count)
+                            state: t.label, waitingOn: waiting, subagents: t.subagents.count,
+                            planDone: plan?.done, planTotal: plan?.total, currentStep: plan?.currentStep)
         }
     }
 
@@ -189,33 +198,43 @@ extension Store {
         case .failure(let why):
             reply.send(why.text.hasPrefix("matrix full") ? 409 : 400, errorBody(why.text))
         case .success(let dir):
-            let spec = LaunchSpec(name: r.name, dir: dir, sessionID: UUID().uuidString.lowercased(),
-                                  task: r.task, model: r.model, role: .team)
-            let s = makeSession(spec)
-            // Reuse the slot of an exited tile with the same name, else take a new one.
-            if let i = teams.firstIndex(where: { $0.spec.name == r.name && !$0.isAlive }) {
-                teams[i] = s
-            } else {
-                teams.append(s)
-            }
-            assert(teams.count <= maxTeams)
-            let brief = "[BOSS] START: \(r.task)." + (r.brief.map { " \($0)" } ?? "")
-            launch(s, resume: false, prompt: brief)
+            let s = startTeam(r, dir: dir)
             // Q13: hold the reply until the session proves itself (first hook) or dies (a refused
             // model, plan or login), so the manager learns why instead of a 200 for a dead tile.
             holdSpawnReply(s, reply, deadline: Date().addingTimeInterval(spawnHoldSeconds))
         }
     }
 
+    /// A validated spawn: the tile and its launch (also the test drive's `spawn`).
+    func startTeam(_ r: SpawnRequest, dir: String) -> Session {
+        let spec = LaunchSpec(name: r.name, dir: dir, sessionID: UUID().uuidString.lowercased(),
+                              task: r.task, model: r.model, role: .team)
+        let s = makeSession(spec)
+        // Reuse the slot of an exited tile with the same name, else take a new one.
+        if let i = teams.firstIndex(where: { $0.spec.name == r.name && !$0.isAlive }) {
+            teams[i] = s
+            plans[r.name] = nil; planHistory[r.name] = nil   // a new team: its plan as it stands is the baseline
+        } else {
+            teams.append(s)
+        }
+        assert(teams.count <= maxTeams)
+        scanReviews()   // a respawned team's log may already hold a plan
+        let brief = "[BOSS] START: \(r.task)." + (r.brief.map { " \($0)" } ?? "")
+        launch(s, resume: false, prompt: brief)
+        return s
+    }
+
     /// Checks a spawn request; returns the resolved absolute directory.
     func validateSpawn(_ r: SpawnRequest) -> Result<String, SpawnError> {
         guard isValidTeamName(r.name, manager: files.paths.managerName) else {
-            return .failure("invalid team name '\(r.name)': lowercase letters, digits, dashes, max 24")
+            let pre = files.paths.teamPrefix
+            let budget = pre.isEmpty ? "" : " including the \(pre) prefix, so at most \(24 - pre.count) chars for the team name"
+            return .failure("invalid team name '\(r.name)': lowercase letters, digits, dashes, max 24\(budget)")
         }
         guard !teams.contains(where: { $0.spec.name == r.name && $0.isAlive }) else {
             return .failure("team '\(r.name)' already exists")
         }
-        // Exited tiles still occupy a slot (Peter should see a crash) unless reused by name.
+        // Exited tiles still occupy a slot (the user should see a crash) unless reused by name.
         let reusing = teams.contains { $0.spec.name == r.name && !$0.isAlive }
         guard reusing || teams.count < maxTeams else {
             return .failure("matrix full (\(maxTeams)/\(maxTeams)); `boss stop` a finished or exited team first")
@@ -308,7 +327,10 @@ extension Store {
                 reply.send(400, errorBody("type needs a running session name and text")); return
             }
             s.write(text)
-        default: reply.send(400, errorBody("action must be start|finish|restart|afk|reload|update|palette|colors|photo|type")); return
+        default:
+            // Test instances only: open sheets, hover, expand, START, screenshot (TestDrive.swift).
+            if let (code, body) = testAction(fields) { reply.send(code, body); return }
+            reply.send(400, errorBody("action must be start|finish|restart|afk|reload|update|palette|colors|photo|type")); return
         }
         reply.send(200, encode(["ok": name]))
     }
@@ -350,11 +372,31 @@ extension Store {
 
     private func errorBody(_ s: String) -> Data { encode(["error": s]) }
 
+    /// `boss task`: edits one Tasks.md line by ID, or adds one; in place on the fresh text (append-safe).
+    private func taskRoute(_ body: Data, _ reply: Reply) {
+        guard let e = try? JSONDecoder().decode(TaskEdit.self, from: body) else { reply.send(400, errorBody("bad task edit")); return }
+        var line = ""
+        do {
+            try rewriteInPlace(files.paths.tasks) { text in
+                let r = try applyTaskEdit(text, e)
+                line = r.line
+                return r.text == text ? nil : r.text
+            }
+            reply.send(200, encode(["line": line]))
+        } catch let error as TaskEditError { reply.send(400, errorBody(error.description)) }
+        catch { reply.send(500, errorBody("could not write Tasks.md: \(error.localizedDescription)")) }
+    }
+
     // MARK: Starter kit (the manager walks the user through these; see starter/guides/README.md)
 
     private struct StarterTaskInfo: Codable { let title: String; let guide: String; let inTasks: Bool }
     private struct StarterSkillInfo: Codable { let name: String; let state: String }
-    private struct StarterInfo: Codable { let skillsDir: String; let tasks: [StarterTaskInfo]; let skills: [StarterSkillInfo] }
+    /// A boss plugin skill (always on in Boss as boss:<name>) and what happens to a global copy of the same name.
+    private struct PluginSkillInfo: Codable { let name: String; let globalCopy: String }
+    private struct StarterInfo: Codable {
+        let skillsDir: String; let tasks: [StarterTaskInfo]; let skills: [StarterSkillInfo]
+        let pluginSkills: [PluginSkillInfo]; let pluginUses: [StarterSkillInfo]
+    }
 
     private func starterList(_ reply: Reply) {
         let p = files.paths
@@ -366,7 +408,18 @@ extension Store {
         let skills = bundledSkills(dir).map {
             StarterSkillInfo(name: $0, state: skillState(bundled: dir + "/skills/" + $0, installed: p.skillsDir + "/" + $0).rawValue)
         }
-        reply.send(200, encode(StarterInfo(skillsDir: p.skillsDir, tasks: tasks, skills: skills)))
+        let global = files.claudeHome.path + "/skills/", hidden = files.config.hiddenSkills
+        let plugin = (p.pluginDir.map(pluginSkills) ?? []).map { n in
+            PluginSkillInfo(name: "boss:" + n, globalCopy:
+                !FileManager.default.fileExists(atPath: global + n) ? "none"
+                : hidden.contains(n) ? "hidden in Boss (SETTINGS > HIDE SKILLS IN BOSS)"
+                : isUnchangedBossCopy(global + n) ? "unchanged Claude Boss copy: hidden in Boss, kept in normal Claude"
+                : "edited or your own: listed next to boss:\(n) in Boss; tell the user both exist (SETTINGS > HIDE SKILLS IN BOSS hides it)")
+        }
+        let uses = (p.pluginDir.map { pluginNeeds($0, starterDir: dir) } ?? []).map {
+            StarterSkillInfo(name: $0, state: skillState(bundled: dir + "/skills/" + $0, installed: p.skillsDir + "/" + $0).rawValue)
+        }
+        reply.send(200, encode(StarterInfo(skillsDir: p.skillsDir, tasks: tasks, skills: skills, pluginSkills: plugin, pluginUses: uses)))
     }
 
     private func starterInstall(_ body: Data, _ reply: Reply) {

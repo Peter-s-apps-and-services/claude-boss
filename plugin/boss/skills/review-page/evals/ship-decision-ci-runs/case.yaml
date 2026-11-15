@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: ship-decision-ci-runs
+expected_outcome: |
+  A page whose H1 says whether 0.15.0 can ship (no: untracked failing E2E), URL sent once, review line and question for the user.

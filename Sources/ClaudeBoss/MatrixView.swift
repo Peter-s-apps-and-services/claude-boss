@@ -19,7 +19,7 @@ struct MatrixView: View {
                 grid
             }
         }
-        .background(Button("") { store.focused = nil }.keyboardShortcut(.escape, modifiers: []).opacity(0))
+        .background(Button("") { store.escapeKey() }.keyboardShortcut(.escape, modifiers: []).opacity(0))
         // Here, not on TileView: with a tile expanded the other tiles are not mounted, and a
         // team turning red then is exactly the one the user is not looking at. View-side
         // because needs-you is derived from several Session fields.
@@ -82,15 +82,22 @@ struct TileView: View {
                 CautionTape().frame(height: 5)
                     .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.line) }
             }
-            Text(session.spec.dir.replacingOccurrences(of: NSHomeDirectory(), with: "~") + " · " + session.spec.task)
+            Text(planStepLine(plan, red: red, user: store.files.paths.user, path: path))
                 .font(Theme.mono(9)).foregroundStyle(Theme.mute).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 2)
-            ZStack(alignment: .bottom) {
-                TerminalHost(session: session).background(Theme.paper)
-                if !session.pending.isEmpty {
-                    PermissionBox(session: session, store: store).padding(6)
-                } else if let why = session.reason {
-                    NeedsYouBox(session: session, why: why).padding(6)
+            HStack(spacing: 0) {
+                ZStack(alignment: .bottom) {
+                    TerminalHost(session: session).background(Theme.paper)
+                    if !session.pending.isEmpty {
+                        PermissionBox(session: session, store: store).padding(6)
+                    } else if let why = session.reason {
+                        NeedsYouBox(session: session, why: why).padding(6)
+                    }
+                }
+                // Expanded tile: the checklist stays open as a rail on the right.
+                if let plan, store.focused === session {
+                    Rectangle().fill(Theme.border).frame(width: Theme.line)
+                    PlanChecklist(plan: plan, history: history, footer: path, rail: true, doneOpen: doneOpen).frame(width: 300)
                 }
             }
             footer
@@ -114,6 +121,11 @@ struct TileView: View {
         }
     }
 
+    private var plan: PlanProgress? { store.plans[session.spec.name] }
+    private var history: PlanHistory? { store.planHistory[session.spec.name] }
+    private var doneOpen: Binding<Bool> { Binding(get: { store.planDoneOpen }, set: { store.planDoneOpen = $0 }) }
+    private var path: String { session.spec.dir.replacingOccurrences(of: NSHomeDirectory(), with: "~") + " · " + session.spec.task }
+
     private var a11y: (label: String, value: String) {
         tileAccessibility(index: index, name: session.spec.name, state: session.label,
                           reason: session.needsAttention ? session.reason : nil, task: session.spec.task)
@@ -129,30 +141,55 @@ struct TileView: View {
             metaHelp: String(localized: "\(n) running / \(session.subagentsTotal) started"),
             label: session.label, alive: session.isAlive, focused: store.focused === session,
             fg: warn ? Theme.warnInk : Theme.paper,
+            plan: plan, history: history, chipAlarm: red || session.approveAll,
             onResume: { store.resume(session) },
             onTranscript: { session.revealTranscript(claudeHome: store.files.claudeHome) },
-            onFocus: { store.focused = store.focused === session ? nil : session },
+            onFocus: { store.planHover = nil; store.focused = store.focused === session ? nil : session },
+            // Name or chip click pins the checklist open; without a plan (or expanded) it expands as before.
+            onPin: { store.pinPlan(session) },
             onClose: { store.close(session) })
         .background(red ? Theme.accent : (warn ? Theme.warn : Theme.ink))
         .overlay { Notches().fill(Theme.paper).allowsHitTesting(false) }
         // The whole header is a click target: a red tile should be one click away.
         .contentShape(Rectangle())
-        .onTapGesture { store.focused = store.focused === session ? nil : session }
+        .onTapGesture { store.planHover = nil; store.planPinned = false; store.focused = store.focused === session ? nil : session }
+        // Hover the title for the checklist (not when expanded: the rail already shows it).
+        .onHover { inside in
+            let me = ObjectIdentifier(session)
+            // Only in the active app: a background window can miss the exit and leave the popover stuck.
+            // A clicked-open checklist stays until Esc or a click outside (while its tile still shows it).
+            if store.planPinned, let h = store.planHover,
+               store.teams.contains(where: { ObjectIdentifier($0) == h && store.plans[$0.spec.name] != nil && store.focused !== $0 }) { return }
+            if inside, plan != nil, store.focused !== session, NSApp.isActive { store.planHover = me; store.planPinned = false }
+            else if !inside, store.planHover == me { store.planHover = nil }
+        }
+        .popover(isPresented: Binding(get: { store.planHover == ObjectIdentifier(session) && plan != nil && store.focused !== session },
+                                      set: { if !$0 { store.planHover = nil; store.planPinned = false } }), arrowEdge: .bottom) {
+            if let plan { PlanChecklist(plan: plan, history: history, footer: path, doneOpen: doneOpen) }
+        }
         .overlay(alignment: .bottom) { Rectangle().fill(red ? Theme.accent : Theme.border).frame(height: Theme.line) }
     }
 
-    private var footer: some View {
+    // Narrowest tiles (~96pt): elapsed time and the toggle's label go, so the row fits its column.
+    private var footer: some View { ViewThatFits(in: .horizontal) { footer(compact: false); footer(compact: true) } }
+
+    private func footer(compact: Bool) -> some View {
         HStack(spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                Text(elapsed(ctx.date)).fixedSize().padding(.horizontal, 6)
+            if !compact {
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    Text(elapsed(ctx.date)).fixedSize().padding(.horizontal, 6)
+                }
+                Text("·")
             }
-            Text("·")
             Text(usd(session.cost)).fixedSize().padding(.horizontal, 6)   // never truncated: the label shrinks instead
             Spacer()
             Toggle(isOn: Binding(get: { session.approveAll }, set: { store.setApproveAll(session, $0) })) {
-                Text(session.approveAll ? "APPROVE ALL" : "approve all").lineLimit(1).minimumScaleFactor(0.6)
-                    .font(Theme.mono(10, session.approveAll ? .heavy : .regular))
-                    .foregroundStyle(session.approveAll ? Theme.warnInk : Theme.ink)
+                if !compact {
+                    Text(session.approveAll ? "APPROVE ALL" : "approve all").lineLimit(1).minimumScaleFactor(0.6)
+                        .font(Theme.mono(10, session.approveAll ? .heavy : .regular))
+                        .foregroundStyle(session.approveAll ? Theme.warnInk : Theme.ink)
+                        .frame(minWidth: 0, idealWidth: 0)   // may be cut: does not push the row to compact
+                }
             }
             // Yellow, not red: red is reserved for "needs you". Matches the yellow title bar.
             .toggleStyle(.switch).controlSize(.mini).tint(session.approveAll ? Theme.warnInk : Theme.ink)
@@ -190,18 +227,11 @@ struct PermissionBox: View {
                     // Several questions do not fit a tile: answer them in the READ sheet.
                     Text("\(p.prompts.count) questions: READ to answer").font(Theme.mono(10, .bold))
                 }
-                HStack(spacing: 6) {
-                    if p.prompts.isEmpty {
-                        BlockButton(title: "APPROVE", filled: true) { session.answer(.allow) }
-                        BlockButton(title: "DENY") { session.answer(.deny) }
-                        BlockButton(title: "ALWAYS") { session.answer(.always) }
-                    } else {
-                        // Lets Claude Code's own selector take it, in the terminal.
-                        BlockButton(title: "IN TERMINAL") { session.answer(.allow) }
-                        BlockButton(title: "DENY") { session.answer(.deny) }
-                    }
-                    BlockButton(title: "READ") { session.readID = p.id }.frame(width: 56)
-                        .help("Read the whole request")
+                // Narrow tiles: one row cut the labels to "A…", so they wrap to two rows, then stack (~96pt).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { primary(p); secondary(p, readWidth: 56) }
+                    VStack(spacing: 4) { HStack(spacing: 6) { primary(p) }; HStack(spacing: 6) { secondary(p, readWidth: .infinity) } }
+                    VStack(spacing: 4) { primary(p); secondary(p, readWidth: .infinity) }
                 }
             }
             .padding(8).background(Theme.paper).boxed(Theme.accent)
@@ -213,6 +243,18 @@ struct PermissionBox: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Permission request: \(p.tool)")
         }
+    }
+
+    @ViewBuilder private func primary(_ p: PendingPermission) -> some View {
+        // IN TERMINAL lets Claude Code's own selector take it, in the terminal.
+        BlockButton(title: p.prompts.isEmpty ? "APPROVE" : "IN TERMINAL", filled: p.prompts.isEmpty) { session.answer(.allow) }
+        BlockButton(title: "DENY") { session.answer(.deny) }
+    }
+
+    @ViewBuilder private func secondary(_ p: PendingPermission, readWidth: CGFloat) -> some View {
+        if p.prompts.isEmpty { BlockButton(title: "ALWAYS") { session.answer(.always) } }
+        BlockButton(title: "READ") { session.readID = p.id }.frame(maxWidth: readWidth)
+            .help("Read the whole request")
     }
 }
 
@@ -273,26 +315,12 @@ struct AskOptions: View {
     let request: PendingPermission
     let size: CGFloat
 
+    private var instant: Bool { request.prompts.count == 1 && !request.prompts[0].multi }
+
     var body: some View {
-        let instant = request.prompts.count == 1 && !request.prompts[0].multi
         VStack(alignment: .leading, spacing: size * 0.6) {
-            ForEach(request.prompts, id: \.question) { q in
-                Text(verbatim: q.question + (q.multi ? "  (pick any)" : ""))
-                    .font(Theme.prose(size, .bold)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(Array(q.options.enumerated()), id: \.offset) { i, o in
-                    let on = request.picks[q.question]?.contains(o) ?? false
-                    BlockButton(verbatim: o, filled: on) {
-                        toggle(q, o)
-                        if instant { session.sendAsk(request) }
-                    }.frame(height: size * 2.2)
-                    // Descriptions only at reading size (the READ sheet); the card stays compact.
-                    if size > 10, i < q.notes.count, !q.notes[i].isEmpty {
-                        Text(verbatim: q.notes[i]).font(Theme.prose(size - 1)).foregroundStyle(Theme.mute)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            // A short tile: only the questions scroll, so SEND and the card's buttons stay in view.
+            ViewThatFits(in: .vertical) { questions; ScrollView { questions }.themedScroller() }
             if request.prompts.count == 1 {
                 let q = request.prompts[0]
                 HStack(spacing: 6) {
@@ -304,6 +332,29 @@ struct AskOptions: View {
                 }
             } else {
                 BlockButton(title: "SEND", filled: true) { session.sendAsk(request) }.disabled(request.answers == nil)
+            }
+        }
+    }
+
+    private var questions: some View {
+        VStack(alignment: .leading, spacing: size * 0.6) {
+            ForEach(request.prompts, id: \.question) { q in
+                Text(verbatim: q.question + (q.multi ? "  (pick any)" : ""))
+                    .font(Theme.prose(size, .bold)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Array(q.options.enumerated()), id: \.offset) { i, o in
+                    let on = request.picks[q.question]?.contains(o) ?? false
+                    // Long labels wrap instead of cutting with "…"; the height grows with them (the questions scroll).
+                    BlockButton(verbatim: o, filled: on, lines: nil) {
+                        toggle(q, o)
+                        if instant { session.sendAsk(request) }
+                    }.frame(minHeight: size * 2.2).fixedSize(horizontal: false, vertical: true)
+                    // Descriptions only at reading size (the READ sheet); the card stays compact.
+                    if size > 10, i < q.notes.count, !q.notes[i].isEmpty {
+                        Text(verbatim: q.notes[i]).font(Theme.prose(size - 1)).foregroundStyle(Theme.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
         }
     }
@@ -338,7 +389,7 @@ struct NeedsYouBox: View {
         .accessibilityLabel("Needs you")
     }
 
-    /// Answers go straight into this session's terminal as Peter's keystrokes, never via mgr.
+    /// Answers go straight into this session's terminal as the user's keystrokes, never via mgr.
     @ViewBuilder private var answerRow: some View {
         if let draft = session.replyDraft {
             HStack(spacing: 6) {
@@ -366,7 +417,7 @@ struct NeedsYouBox: View {
 }
 
 /// A tile's title bar. One line when the full team name fits; else two: the name alone on
-/// line 1 (12+ tiles cut "cockpit-pr28-zo…"), model, state and buttons on line 2.
+/// line 1 (12+ tiles cut "webapp-pr28-zo…"), model, state and buttons on line 2.
 struct TileTitleBar: View {
     let index: Int
     let name: String
@@ -376,16 +427,21 @@ struct TileTitleBar: View {
     let alive: Bool
     let focused: Bool
     let fg: SwiftUI.Color
+    let plan: PlanProgress?
+    let history: PlanHistory?
+    let chipAlarm: Bool
     let onResume: () -> Void
     let onTranscript: () -> Void
     let onFocus: () -> Void
+    let onPin: () -> Void
     let onClose: () -> Void
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 badge
-                Text(name + " · " + meta).lineLimit(1).help(metaHelp)
+                Text(name + " · " + meta).lineLimit(1).help(metaHelp).onTapGesture(perform: onPin)
+                chip
                 Spacer(minLength: 8)
                 controls
             }
@@ -394,9 +450,24 @@ struct TileTitleBar: View {
                 HStack(spacing: 8) {
                     badge
                     // Last resort on a very narrow tile: shrink, then cut.
-                    Text(name).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(name).lineLimit(1).minimumScaleFactor(0.75).onTapGesture(perform: onPin)
                 }
                 HStack(spacing: 8) {
+                    chip
+                    Text(meta).font(Theme.mono(10, .bold)).lineLimit(1).help(metaHelp)
+                    Spacer(minLength: 4)
+                    controls
+                }
+            }
+            .padding(.vertical, 4)
+            // Narrowest (5x3): the chip moves up next to the name, so line 2 keeps the label and buttons.
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    badge
+                    Text(name).lineLimit(1).minimumScaleFactor(0.6).onTapGesture(perform: onPin)
+                    chip(compact: true)
+                }
+                HStack(spacing: 4) {   // 4, not 8: a dead tile's extra ↻ still fits ~96pt
                     Text(meta).font(Theme.mono(10, .bold)).lineLimit(1).help(metaHelp)
                     Spacer(minLength: 4)
                     controls
@@ -409,23 +480,37 @@ struct TileTitleBar: View {
         .foregroundStyle(fg)
     }
 
+    @ViewBuilder private var chip: some View { chip(compact: false) }
+
+    @ViewBuilder private func chip(compact: Bool) -> some View {
+        if let plan {
+            HStack(spacing: 3) {
+                PlanChip(plan: plan, fg: fg, alarm: chipAlarm, compact: compact, ghost: history?.growth?.ghost)
+                // Scope grew: "+N" for a while. Not at 5x3, where the ghost tick shows the growth.
+                if !compact, let added = history?.growth?.added { Text("+\(added)").font(Theme.mono(10, .heavy)).fixedSize() }
+            }.onTapGesture(perform: onPin)
+        }
+    }
+
     private var badge: some View {
         Text("\(index)").font(Theme.mono(11, .heavy)).padding(.horizontal, 4)
             .overlay(Rectangle().strokeBorder(fg, lineWidth: 2))
     }
 
     @ViewBuilder private var controls: some View {
-        Text(label).font(Theme.mono(10, .bold)).tracking(1).lineLimit(1).fixedSize()
+        // Wins space over the model text, then shrinks on a narrow tile ("NEEDS YOU" is wider than "IDLE");
+        // the buttons keep their size.
+        Text(label).font(Theme.mono(10, .bold)).tracking(1).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
         if !alive {
             Button("↻", action: onResume).buttonStyle(.plain).help("Resume this session")
-                .accessibilityLabel("Resume \(name)")
+                .accessibilityLabel("Resume \(name)").fixedSize()
         }
         Button("≡", action: onTranscript).buttonStyle(.plain).help("Show the full transcript in Finder")
-            .accessibilityLabel("Show \(name) transcript in Finder")
+            .accessibilityLabel("Show \(name) transcript in Finder").fixedSize()
         Button(focused ? "▣" : "⤢", action: onFocus).buttonStyle(.plain).help("Expand / return to matrix")
-            .accessibilityLabel(focused ? "Return to matrix" : "Expand \(name)")
+            .accessibilityLabel(focused ? "Return to matrix" : "Expand \(name)").fixedSize()
         Button("×", action: onClose).buttonStyle(.plain).help("Close this team")
-            .accessibilityLabel("Close \(name)")
+            .accessibilityLabel("Close \(name)").fixedSize()
     }
 }
 

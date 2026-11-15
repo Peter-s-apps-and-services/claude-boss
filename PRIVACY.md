@@ -20,10 +20,11 @@ What Claude Boss reads, what leaves your Mac, where it goes and when. This descr
 | Remote Control session for the manager, and phone pushes it sends | Anthropic (Claude Code Remote Control), your Claude apps | Only while REMOTE is on | Yes |
 | FROM A PICTURE (Theme): a downscaled PNG copy of the picture, without metadata, and a prompt | Anthropic, via your `claude` CLI (haiku) | Only when you drop or choose a picture | Yes: click only |
 | `claude mcp list` (lists and health-checks your MCP servers and claude.ai connectors) | Each configured MCP server, Anthropic | When you open the MCPS tab | Yes: click only |
+| START DAY login check (`login-check.py`): `gcloud auth print-access-token`, the application-default one, and `claude mcp list` | Google (only if gcloud is installed), each configured MCP server, Anthropic | Once at every START DAY, before teams spawn (the manager runs it, as its prompt says) | No: part of START (read-only, never prints a token) |
 | Email-watch module: Gmail search through the claude.ai Gmail connector | Anthropic and Google, under your Claude account | Every 10 minutes via launchd | Yes: separate install |
 | Email-watch module: ntfy push, in plaintext | ntfy.sh (public server) | When Claude Boss is down, the day is closed or AFK is on, and an actionable email arrives; also after 3 failed runs in a row | Yes: only if you set a topic |
 
-No other network calls exist in `Sources/`, `modules/` or `scripts/`. The only HTTP client in the app (`boss` CLI, `URLSession`) talks to `127.0.0.1`.
+Apart from the rows above, `Sources/`, `modules/` and `scripts/` make no network calls. The only HTTP client in the app (`boss` CLI, `URLSession`) talks to `127.0.0.1`.
 
 ### Sessions
 
@@ -33,7 +34,7 @@ Transcripts are written by Claude Code to `~/.claude/projects` (or `~/.claude-pe
 
 ### Local hook server
 
-Claude Code hooks, the status line and the `boss` CLI reach the app through an HTTP server that binds to `127.0.0.1` only (loopback, local connections only), on a random port chosen at launch. Every request must carry a per-launch random token. It is not reachable from other machines. See [SECURITY.md](SECURITY.md).
+Claude Code hooks, the status line and the `boss` CLI reach the app through an HTTP server that binds to `127.0.0.1` only (loopback, local connections only), on a random port chosen at launch. Every request must carry a per-session token derived from a random per-launch key. It is not reachable from other machines. A second loopback server on `127.0.0.1:47555` serves `~/Downloads/claude-review` for live previews, without a token. See [SECURITY.md](SECURITY.md).
 
 ### Optional features
 
@@ -63,7 +64,8 @@ Under `~/Library/Application Support/ClaudeBoss/` (`ClaudeBoss-home/` for Claude
 - `state.json`: which session runs in which tile, open questions, AFK/REMOTE/day state.
 - `usage-history.json`: daily spend rollup (day, hour, team, project, model, token counts) built locally from your Claude Code transcripts for the TREND tab.
 - `logs/boss.log` (and one older rotation): the app's own log.
-- `session-settings.json`, `bin/boss`, `bin/boss-statusline`, `statusline.curlrc` (mode 0600, holds this launch's session token; rewritten each launch).
+- `session-settings.json`, `bin/boss`, `bin/boss-statusline`, `curlrc/` (folder 0700, one 0600 file per session holding only that session's token; cleared each launch).
+- `drops/`: images dragged into a tile as raw data (from a browser, Preview or a screenshot thumbnail), deleted at the next launch once older than a day.
 
 Colors and text size are in the app's UserDefaults. Help > Export Diagnostics writes a zip to `~/Downloads` with the log, `config.json`, `state.json`, crash reports and recent notices, with tokens and your user name redacted. It is not sent anywhere; you choose whether to share it.
 

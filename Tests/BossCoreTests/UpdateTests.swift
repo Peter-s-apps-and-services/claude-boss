@@ -92,10 +92,10 @@ import Testing
 
     @Test func onlyAClaudeBossCloneUpdates() {
         func p(_ git: Bool, _ url: String?) -> String? { updateRepoProblem(repo: "/r", hasGitDir: git, remote: "origin", remoteURL: url) }
-        #expect(p(true, "https://github.com/peterviernik/claude-boss.git\n") == nil)
-        #expect(p(true, "git@github-personal:peterviernik/claude-boss.git") == nil)
+        #expect(p(true, "https://github.com/Peter-s-apps-and-services/claude-boss.git\n") == nil)
+        #expect(p(true, "git@github-personal:Peter-s-apps-and-services/claude-boss.git") == nil)
         #expect(p(true, "https://github.com/someone/Claude-Boss/") == nil)
-        #expect(p(false, "https://github.com/peterviernik/claude-boss.git")?.contains("not a git clone") == true)
+        #expect(p(false, "https://github.com/Peter-s-apps-and-services/claude-boss.git")?.contains("not a git clone") == true)
         #expect(p(true, nil)?.contains("no git remote \"origin\"") == true)
         #expect(p(true, "")?.contains("no git remote") == true)
         #expect(p(true, "https://github.com/x/claude-boss-fork.git")?.contains("not a claude-boss repository") == true)

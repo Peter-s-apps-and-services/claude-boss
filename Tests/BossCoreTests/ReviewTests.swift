@@ -6,7 +6,7 @@ private let log = """
 # boss-x
 ## 2026-11-02
 - [ ] not a review item, wrong section
-## For Peter to review
+## For Sam to review
 - [ ] /Users/p/shots — all screenshots
 - [x] /Users/p/a.png - done one
 * [X] `/Users/p/b c.pdf` – en dash note
@@ -16,23 +16,23 @@ private let log = """
 - [ ] /Users/p/Claude Code Session 2026-11-01 - x.md — em dash wins over hyphen
 ## Next
 - [ ] /Users/p/after — outside the section
-## for peter to review (round 2)
+## for sam to review (round 2)
 - [ ] /Users/p/second — second section counts too
 """
 
 @Test func parseReviewIsTolerant() {
-    let items = parseReview(log, user: "Peter", home: "/Users/p")
+    let items = parseReview(log, user: "Sam", home: "/Users/p")
     #expect(items.map(\.path) == ["/Users/p/shots", "/Users/p/a.png", "/Users/p/b c.pdf", "/Users/p/r.md",
                                   "/Users/p/Claude Code Session 2026-11-01 - x.md", "/Users/p/second"])
     #expect(items.map(\.reviewed) == [false, true, true, false, false, false])
     #expect(items[0].note == "all screenshots")
     #expect(items[2].note == "en dash note")
     #expect(items[3].note == "")
-    #expect(parseReview("no section", user: "Peter", home: "/Users/p").isEmpty)
+    #expect(parseReview("no section", user: "Sam", home: "/Users/p").isEmpty)
 }
 
 @Test func markReviewedFlipsOnlyThatLineAndRefusesDrift() {
-    let item = parseReview(log, user: "Peter", home: "/Users/p")[0]
+    let item = parseReview(log, user: "Sam", home: "/Users/p")[0]
     let out = markReviewed(log, item)!
     #expect(out.contains("- [x] /Users/p/shots — all screenshots"))
     #expect(out.contains("- [ ] not a review item"))
@@ -96,10 +96,10 @@ private let log = """
 }
 
 @Test func promptsAskTeamsToListReviewItems() {
-    let p = BossPaths(vault: "/v", user: "Peter", projectsDir: "/p")
-    #expect(teamPrompt(name: "t", task: "x", p).contains("## For Peter to review"))
-    #expect(importBrief(name: "t", task: "x", p).contains("## For Peter to review"))
-    #expect(managerPrompt(p).contains("## For Peter to review"))
+    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    #expect(teamPrompt(name: "t", task: "x", p).contains("## For Sam to review"))
+    #expect(importBrief(name: "t", task: "x", p).contains("## For Sam to review"))
+    #expect(managerPrompt(p).contains("## For Sam to review"))
     #expect(teamPrompt(name: "t", task: "x", p).contains("At most 3 items"))
     #expect(managerPrompt(p).contains("When you act on a review item"))
 }
@@ -110,28 +110,30 @@ private let log = """
     try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
     let file = dir + "/Session 2026-11-01 - topic.md"
     try "x".write(toFile: file, atomically: true, encoding: .utf8)
-    let items = parseReview("## For Peter to review\n- [ ] \(file)\n- [ ] \(dir) - folder note", user: "Peter", home: "/h")
+    let items = parseReview("## For Sam to review\n- [ ] \(file)\n- [ ] \(dir) - folder note", user: "Sam", home: "/h")
     #expect(items.map(\.path) == [file, dir])
     #expect(items.map(\.note) == ["", "folder note"])
 }
 
-@Test func doneTaskItemsStopCountingUnlessFlagged() {
+@Test func doneTaskKeepsUntickedItemsCancelledNeedsFlag() {
     let text = """
-    ## For Peter to review
+    ## For Sam to review
     - [ ] /Users/p/a.png — plain
-    - [ ] /Users/p/b.png — check this (needs Peter)
-    - [ ] /Users/p/c.png (NEEDS peter)
-    - [x] /Users/p/d.png — reviewed (needs Peter)
+    - [ ] /Users/p/b.png — check this (needs Sam)
+    - [ ] /Users/p/c.png (NEEDS sam)
+    - [x] /Users/p/d.png — reviewed (needs Sam)
     """
-    let items = parseReview(text, user: "Peter", home: "/Users/p")
-    #expect(items.map { countsTowardReview($0, taskDone: false, user: "Peter") } == [true, true, true, false])
-    #expect(items.map { countsTowardReview($0, taskDone: true, user: "Peter") } == [false, true, true, false])
+    let items = parseReview(text, user: "Sam", home: "/Users/p")
+    #expect(items.map { countsTowardReview($0, taskDone: false, user: "Sam") } == [true, true, true, false])
+    #expect(items.map { countsTowardReview($0, taskDone: true, user: "Sam") } == [false, true, true, false])
     #expect(!countsTowardReview(items[1], taskDone: true, user: "Anna"))
-    let c = ReviewCount(items, user: "Peter")
+    let c = ReviewCount(items, user: "Sam")
     #expect(reviewChipCount(.running, c) == 3 && reviewChipCount(.waiting, c) == 3)
-    #expect(reviewChipCount(.done, c) == 2 && reviewChipCount(.cancelled, c) == 2)
-    let plain = ReviewCount(Array(items.prefix(1)), user: "Peter")
-    #expect(reviewChipCount(.done, plain) == 0 && reviewChipCount(.cancelled, plain) == 0)
+    #expect(reviewChipCount(.done, c) == 3 && reviewChipCount(.cancelled, c) == 2)
+    let plain = ReviewCount(Array(items.prefix(1)), user: "Sam")
+    #expect(reviewChipCount(.done, plain) == 1 && reviewChipCount(.cancelled, plain) == 0)
+    let ticked = ReviewCount(Array(items.suffix(1)), user: "Sam")
+    #expect(reviewChipCount(.done, ticked) == 0)
     #expect(reviewChipCount(.todo, nil) == 0)
 }
 
@@ -175,11 +177,11 @@ private let log = """
 }
 
 @Test func reviewCommentGoesToTeamOrManagerOnOneLine() {
-    #expect(reviewCommentMessage(path: "/Users/p/a.png", text: "make it\nbigger", team: "x", user: "Peter", toManager: false)
-        == "[BOSS] REVIEW COMMENT from Peter on /Users/p/a.png (an item you listed; act on it: fix, redo or answer, then log it): make it bigger")
-    let m = reviewCommentMessage(path: "/Users/p/a.png", text: "ok", team: "x", user: "Peter", toManager: true)!
+    #expect(reviewCommentMessage(path: "/Users/p/a.png", text: "make it\nbigger", team: "x", user: "Sam", toManager: false)
+        == "[BOSS] REVIEW COMMENT from Sam on /Users/p/a.png (an item you listed; act on it: fix, redo or answer, then log it): make it bigger")
+    let m = reviewCommentMessage(path: "/Users/p/a.png", text: "ok", team: "x", user: "Sam", toManager: true)!
     #expect(m.contains("team \"x\"") && m.contains("/Users/p/a.png") && m.hasSuffix(": ok"))
-    #expect(reviewCommentMessage(path: "/Users/p/a.png", text: " \n\u{1b} ", team: "x", user: "Peter", toManager: false) == nil)
+    #expect(reviewCommentMessage(path: "/Users/p/a.png", text: " \n\u{1b} ", team: "x", user: "Sam", toManager: false) == nil)
 }
 
 @Test func reviewCommentHistoryKeepsLastFiveAndRoundTrips() throws {

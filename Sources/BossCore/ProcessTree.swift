@@ -109,7 +109,7 @@ public struct ProcessTree: Sendable {
     /// (ppid 1: no live parent, so no Boss and no terminal owns them) whose argv resumes or starts
     /// one of `sessionIDs` AND passes `--settings <settingsPath>`, the hook settings file in this
     /// instance's own support folder (Work, Home and test instances each have their own).
-    /// Peter's own `claude --resume <id>` has neither. Not the environment: macOS hides another
+    /// The user's own `claude --resume <id>` has neither. Not the environment: macOS hides another
     /// process's env from KERN_PROCARGS2.
     public static func orphans(sessionIDs: Set<String>, settingsPath: String) -> [pid_t] {
         guard !sessionIDs.isEmpty, !settingsPath.isEmpty else { return [] }
@@ -147,7 +147,7 @@ public struct ProcessTree: Sendable {
         // Strings after argc: exec path, NUL padding, then argv, then env, each NUL-terminated.
         let strings = buf[MemoryLayout<Int32>.size..<size].split(separator: 0, omittingEmptySubsequences: true)
             .map { String(decoding: $0, as: UTF8.self) }
-        guard strings.count > argc else { return nil }
+        guard argc > 0, strings.count > argc else { return nil }   // argc 0 (posix_spawn with argv {NULL}): 1...0 traps
         // ponytail: the padding is skipped by omittingEmptySubsequences; an empty argv[i] shifts
         // the split, which only costs a missed match, never a wrong kill (both flags must agree).
         return Array(strings[1...argc])

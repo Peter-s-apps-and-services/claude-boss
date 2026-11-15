@@ -51,5 +51,5 @@ import Testing
     #expect(BossCLI.answerBody(["--done", "4", "--text", "a"]) == nil)
     #expect(BossCLI.answerBody(["--question", "q"]) == nil)
     #expect(BossCLI.answerBody(["--question", "q", "--text"]) == nil)
-    #expect(BossCLI.answerBody(["--task", "x", "--question", "q", "--text", "a"]) == nil)
+    #expect(BossCLI.answerBody(["--task", "x", "--question", "q", "--text", "a"]) != nil)   // an ID now; the app checks it exists
 }

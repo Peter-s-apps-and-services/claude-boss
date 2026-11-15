@@ -23,7 +23,10 @@ enum Viewer: String, Identifiable {
 final class Catalog {
     var open: Viewer?
     var rules: [(title: String, path: String, text: String?)] = []
-    var skills: [SkillInfo] = []
+    /// Each listed skill and what it does in a Boss session, on ones first.
+    var skills: [(skill: SkillInfo, mode: SkillMode)] = []
+    /// SKILLS filter: nil all, true on, false off.
+    var skillFilter: Bool?
     var mcps: [McpServer] = []
     var mcpNote = ""
     var changelog = ""
@@ -52,6 +55,16 @@ final class Catalog {
     /// The Markdown / text review item open in its own sheet, and its (capped) text; nil text: unreadable.
     var reviewDoc: ReviewItem?
     var reviewDocText: String?
+    /// Task detail (LOG on a task with no team log): its linked pinned questions and Goals.md goal.
+    var logAsks: [OpenQuestion] = []
+    var logGoal: String?
+    @ObservationIgnored var linkedAsks: (TaskItem) -> [OpenQuestion] = { _ in [] }
+    @ObservationIgnored var teamLive: (TaskItem) -> Bool = { _ in false }
+    /// True when the LOG sheet shows the task detail instead of a log (no team log; starters keep their note).
+    var showsDetail: Bool {
+        guard let t = logItem, !t.title.hasPrefix(starterPrefix) else { return false }
+        switch log { case .noTeam, .missing: return true; default: return false }
+    }
     /// Unchecked review items in the open LOG, for its REVIEW button.
     var logUnreviewed = 0
     /// Paths of the last LOG / ANSWER opened, so either sheet can open the other.
@@ -74,14 +87,22 @@ final class Catalog {
 
     func sendStatus(_ t: TaskItem) -> SendGate.Status { sends.status(t.title, now: .now) }
 
-    func resume(_ t: TaskItem) {
+    /// False when nothing reached the manager: the sheet stays open so the failure shows.
+    @discardableResult func resume(_ t: TaskItem) -> Bool {
         // A second RESUME for the same task inside the window is dropped: the first is on its way.
-        guard sends.send(t.title, message: "RESUME", busy: managerBusy(), at: .now) else { return }
-        if !sendToManager(resumeMessage(t)) { sends.cancel(t.title) }
+        guard sends.send(t.title, message: "RESUME", busy: managerBusy(), at: .now) else { return false }
+        if !sendToManager(resumeMessage(t)) { sends.cancel(t.title); return false }
+        return true
     }
     func runStarter(_ t: TaskItem) {
         guard sends.send(t.title, message: "STARTER", busy: managerBusy(), at: .now) else { return }
         if !sendToManager(starterNowMessage(t)) { sends.cancel(t.title) }
+    }
+    /// False when nothing reached the manager: the sheet stays open so the failure shows.
+    @discardableResult func start(_ t: TaskItem) -> Bool {
+        guard sends.send(t.title, message: "START", busy: managerBusy(), at: .now) else { return false }
+        if !sendToManager(startMessage(t)) { sends.cancel(t.title); return false }
+        return true
     }
     func sendAnswer(_ t: TaskItem) {
         guard typedAnswer(answerText) != nil else { return }   // only control chars: nothing to send
@@ -105,7 +126,7 @@ final class Catalog {
             // Another [?] task of the same team: an untagged question section may be its, not this one's.
             let tasks = parseTasks((try? String(contentsOfFile: paths.tasks, encoding: .utf8)) ?? "").items
             let shared = tasks.contains { $0.status == .waiting && $0.team == task.team && $0.title != task.title }
-            question = parseQuestion(text, user: paths.user, task: task.number, shared: shared)
+            question = parseQuestion(text, user: paths.user, task: task.number, key: task.key, shared: shared)
         } else {
             question = nil
         }
@@ -126,7 +147,7 @@ final class Catalog {
         case .editRules: loadEditor(paths.rules)
         case .editTasks: loadEditor(paths.tasks)
         case .rules: loadRules(paths: paths, claudeHome: claudeHome)
-        case .skills: loadSkills(claudeHome: claudeHome.path)
+        case .skills: loadSkills(claudeHome: claudeHome.path, pluginDir: paths.pluginDir)
         case .mcps: loadMcps()
         case .changelog:
             changelog = Bundle.main.url(forResource: "CHANGELOG", withExtension: "md")
@@ -147,9 +168,14 @@ final class Catalog {
         if case .text(_, let text) = log {
             logNotes = resolveSessionNotes(sessionNoteLinks(text), vault: paths.vault)
             logUnreviewed = parseReview(text, user: paths.user, home: realHome).filter { !$0.reviewed && isReviewable($0.path, home: realHome) }.count
+            logAsks = []
+            logGoal = nil
         } else {
             logNotes = []
             logUnreviewed = 0
+            logAsks = linkedAsks(task)
+            // Optional file: a workspace without Goals.md just shows no goal.
+            logGoal = (try? String(contentsOfFile: paths.root + "/Goals.md", encoding: .utf8)).flatMap { taskGoal(task, goals: $0) }
         }
         open = .taskLog
         assert(open == .taskLog)
@@ -213,26 +239,32 @@ final class Catalog {
 
     private func loadRules(paths: BossPaths, claudeHome: URL) {
         let files = [(String(localized: "CLAUDE BOSS RULES"), paths.rules), (String(localized: "GLOBAL CLAUDE.MD"), claudeHome.path + "/CLAUDE.md")]
-        // ponytail: @-imports inside CLAUDE.md are not expanded; show them if Peter starts using them.
+        // ponytail: @-imports inside CLAUDE.md are not expanded; show them if the user starts using them.
         rules = files.map { ($0.0, $0.1, try? String(contentsOfFile: $0.1, encoding: .utf8)) }
         assert(rules.count == 2)
     }
 
-    private func loadSkills(claudeHome: String) {
+    private func loadSkills(claudeHome: String, pluginDir: String?) {
         let fm = FileManager.default
-        var all = scanSkills(root: claudeHome + "/skills", source: "user")
+        var all = scanSkills(root: claudeHome + "/skills", source: "user").map { ($0, true) }
         // claude.ai-synced skills live one bucket folder deeper.
         let synced = claudeHome + "/skills/synced"
         for bucket in ((try? fm.contentsOfDirectory(atPath: synced)) ?? []).sorted() where !bucket.hasPrefix(".") {
-            all += scanSkills(root: "\(synced)/\(bucket)", source: "synced")
+            all += scanSkills(root: "\(synced)/\(bucket)", source: "synced").map { ($0, true) }
         }
         let installed = fm.contents(atPath: claudeHome + "/plugins/installed_plugins.json") ?? Data()
         let settings = fm.contents(atPath: claudeHome + "/settings.json") ?? Data()
-        for root in pluginSkillRoots(installed: installed, settings: settings) {
-            all += scanSkills(root: root.path, source: root.plugin)
+        for root in pluginSkillRoots(installed: installed, settings: settings, includeDisabled: true) {
+            all += scanSkills(root: root.path, source: root.plugin).map { ($0, root.enabled) }
         }
+        // The bundled plugin every Boss session loads with --plugin-dir.
+        if let p = pluginDir { all += scanSkills(root: p + "/skills", source: "boss").map { ($0, true) } }
         // ponytail: project-level .claude/skills are skipped; they differ per team folder.
-        skills = all
+        // Boss's own --settings file: exactly the skills it hides in its sessions.
+        let user = skillOverrides(settings), boss = skillOverrides(fm.contents(atPath: BossApp.store.files.settings.path) ?? Data())
+        let modes = all.map { (skill: $0.0, mode: skillMode($0.0, pluginEnabled: $0.1, user: user, boss: boss)) }
+        skills = modes.filter(\.mode.isOn) + modes.filter { !$0.mode.isOn }
+        skillFilter = nil
     }
 
     /// `claude mcp list` is the only source that also knows claude.ai connectors.
@@ -304,10 +336,12 @@ struct CatalogSheet: View {
 
     private var sheet: some View {
         VStack(spacing: 0) {
-            Header(title: LocalizedStringKey(viewer.rawValue), trailing: trailing)
+            Header(title: catalog.showsDetail && viewer == .taskLog ? "TASK" : LocalizedStringKey(viewer.rawValue), trailing: trailing)
             if viewer.isEditor {
                 TextEditor(text: Binding(get: { catalog.draft }, set: { catalog.draft = $0 }))
                     .font(Theme.mono(12)).scrollContentBackground(.hidden).padding(6)
+            } else if viewer == .taskLog, catalog.showsDetail, let t = catalog.logItem {
+                TaskDetailBody(task: t, asks: catalog.logAsks, goal: catalog.logGoal)
             } else if viewer == .taskLog {
                 TaskLogBody(log: catalog.log, notes: catalog.logNotes, starter: catalog.logItem?.title.hasPrefix(starterPrefix) == true)
             } else {
@@ -329,8 +363,13 @@ struct CatalogSheet: View {
         HStack {
             if !viewer.isEditor {
                 Text("read-only").font(Theme.mono(10)).foregroundStyle(Theme.mute)
+                if viewer == .skills {
+                    ForEach([("ALL", nil), ("ON", true), ("OFF", false)] as [(String, Bool?)], id: \.0) { f in
+                        BlockButton(title: LocalizedStringKey(f.0), filled: catalog.skillFilter == f.1) { catalog.skillFilter = f.1 }.frame(width: 60)
+                    }
+                }
             } else if !catalog.saveError.isEmpty {
-                // Red: a failed save needs Peter, his edits are not on disk.
+                // Red: a failed save needs the user, their edits are not on disk.
                 Text(catalog.saveError).font(Theme.mono(10, .bold)).foregroundStyle(Theme.accent).lineLimit(2)
             }
             if viewer == .taskLog, let t = catalog.logItem, catalog.logUnreviewed > 0, let p = catalog.paths {
@@ -343,8 +382,15 @@ struct CatalogSheet: View {
                     catalog.runStarter(t)
                 }.frame(width: 190).disabled(catalog.sendStatus(t) != .none)
             }
+            // No team yet: START asks the manager to brief and spawn one. A [/] task only without a team name:
+            // with one and no log, its team was likely just spawned. Closes like RESUME: the sheet would go stale.
+            if viewer == .taskLog, catalog.showsDetail, let t = catalog.logItem, t.status == .todo || (t.status == .running && t.team == nil), !catalog.teamLive(t) {
+                BlockButton(title: catalog.sendStatus(t) == .none ? "START" : "SENT TO MGR…", filled: true) {
+                    if catalog.start(t) { catalog.open = nil }
+                }.frame(width: 120).disabled(catalog.sendStatus(t) != .none)
+            }
             if viewer == .taskLog, let t = catalog.logItem, t.status == .waiting {
-                BlockButton(title: "RESUME") { catalog.resume(t); catalog.open = nil }.frame(width: 90)
+                BlockButton(title: "RESUME") { if catalog.resume(t) { catalog.open = nil } }.frame(width: 90)
                     .disabled(catalog.sendStatus(t) != .none)
                 if let p = catalog.paths {
                     BlockButton(title: "ANSWER…") { catalog.showAnswer(t, paths: p) }.frame(width: 90)
@@ -364,7 +410,9 @@ struct CatalogSheet: View {
         switch viewer {
         case .editRules, .editTasks: return catalog.editPath.split(separator: "/").last.map(String.init) ?? ""
         case .rules: return String(localized: "\(catalog.rules.count) files")
-        case .skills: return String(localized: "\(catalog.skills.count) skills")
+        case .skills:
+            let on = catalog.skills.filter(\.mode.isOn).count
+            return String(localized: "\(catalog.skills.count) skills · \(on) on · \(catalog.skills.count - on) off")
         case .mcps: return catalog.mcpLoading ? String(localized: "checking…") : String(localized: "\(catalog.mcps.count) servers")
         case .taskLog: return catalog.logTask
         case .answer, .review, .reviewDoc: return ""
@@ -383,8 +431,10 @@ struct CatalogSheet: View {
                 RulesFile(title: r.title, path: r.path, text: r.text)
             }
         case .skills:
-            ForEach(catalog.skills) { s in
-                Row(title: s.source == "user" ? s.name : "\(s.source):\(s.name)", sub: "", detail: s.description)
+            ForEach(catalog.skills.filter { catalog.skillFilter == nil || $0.mode.isOn == catalog.skillFilter }, id: \.skill.id) { s in
+                // Synced skills under the name sessions list them by.
+                Row(title: s.skill.source == "user" ? s.skill.name : "\(s.skill.source == "synced" ? "anthropic-skills" : s.skill.source):\(s.skill.name)",
+                    sub: s.mode.rawValue, detail: s.skill.description, dim: !s.mode.isOn)
             }
         case .mcps:
             if !catalog.mcpNote.isEmpty { Row(title: "", sub: "", detail: catalog.mcpNote) }
@@ -432,6 +482,58 @@ private struct Row: View {
                 }
             }
             Text(detail).font(Theme.mono(11)).foregroundStyle(dim ? Theme.mute : Theme.ink)
+                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.rule).frame(height: 1) }
+    }
+}
+
+/// A task with no team log: what Tasks.md, the pinned questions and Goals.md say about it.
+/// Empty fields are left out, not shown as "none".
+private struct TaskDetailBody: View {
+    let task: TaskItem
+    let asks: [OpenQuestion]
+    let goal: String?
+
+    var body: some View {
+        let (dir, note) = dirAndNote(task.dir ?? "")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: task.title).font(Theme.mono(15, .heavy)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 10).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.line) }
+                field("STATUS", status, red: task.status == .waiting)
+                field("TEAM", task.team ?? String(localized: "none yet"))
+                if !dir.isEmpty { field("PROJECT DIR", dir) }
+                if let note { field("NOTES", note) }
+                if let w = task.waiting { field("WAITING ON", w.text, red: true) }
+                if let goal { field("GOAL", goal) }
+                if !asks.isEmpty {
+                    field("PINNED QUESTIONS", asks.map { "Q\($0.id)  \($0.question)" }.joined(separator: "\n\n"))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .themedScroller()
+        }
+    }
+
+    private var status: String {
+        switch task.status {
+        case .todo: "TODO"
+        case .running: "RUNNING"
+        case .waiting: "WAITING"
+        case .done: "DONE"
+        case .cancelled: "CANCELLED"
+        }
+    }
+
+    private func field(_ label: LocalizedStringKey, _ value: String, red: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(Theme.mono(10, .heavy)).foregroundStyle(Theme.mute)
+            Text(verbatim: value).font(Theme.mono(12)).foregroundStyle(red ? Theme.accent : Theme.ink)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10).padding(.vertical, 8)

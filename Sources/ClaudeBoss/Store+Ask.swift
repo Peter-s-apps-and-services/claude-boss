@@ -14,27 +14,44 @@ extension Store {
             reply.send(200, askBody(["done": id]))
             return
         }
+        let r0 = r
+        let limit = r.fromQueue == nil ? askMaxOpen : askMaxOpenEmail   // read before r = a drops fromQueue
         if let n = r.fromQueue {
             let built = fromQueueAsk(files.paths, line: n) { try? String(contentsOfFile: $0, encoding: .utf8) }
             guard let a = built.ask else { reply.send(400, askBody(["error": built.error ?? "bad queue line"])); return }
+            // The app pins new lines itself (pumpMailQueue). A manager on the old prompt asking for a line
+            // the app already pinned gets that pin back, or nothing once answered; only `--later` re-pins.
+            if let open = asks.first(where: { sameMailPin($0.question, a.question ?? "") }) { reply.send(200, askBody(["id": open.id])); return }
+            if r.again != true, n <= queuePinned ?? 0 { reply.send(200, askBody(["id": "already pinned by the app"])); return }
             r = a
         }
-        let made = newQuestion(r, id: String(nextAsk), open: asks.count)
-        guard var q = made.q else { reply.send(400, askBody(["error": made.error ?? "bad question"])); return }
-        let task = q.task.flatMap { n in tasks.items.first { $0.number == n } }
+        let pinned = pinAsk(r, limit: limit)
+        guard let id = pinned.id else { reply.send(400, askBody(["error": pinned.error ?? "bad question"])); return }
+        // A manager pin moves the app's count past its line; only once pinned, so a capped line is retried.
+        if let n = r0.fromQueue, let p = queuePinned, n == p + 1 { queuePinned = n; persist() }
+        reply.send(200, askBody(["id": id]))
+    }
+
+    /// Pins `r` under Q&A > QUESTIONS and saves; the id, or why not.
+    func pinAsk(_ r: AskRequest, limit: Int = askMaxOpen) -> (id: String?, error: String?) {
+        let made = newQuestion(r, id: String(nextAsk), open: asks.count, limit: limit)
+        guard var q = made.q else { return (nil, made.error ?? "bad question") }
+        let task = (r.taskID ?? r.task.map(String.init)).flatMap { findTask($0, in: tasks.items) }
+        if let id = r.taskID, task == nil { return (nil, "no task with id \(id) in Tasks.md") }
         q.taskTitle = task?.title
+        q.taskID = task?.key
         if q.team == nil { q.team = task?.team }
         asks.append(q)
         nextAsk += 1
         showQA = true
         qaPick = nil   // a new question shows QUESTIONS
         persist()
-        reply.send(200, askBody(["id": q.id]))
+        return (q.id, nil)
     }
 
     /// `boss answer`: save (or replace) a factual answer, or `--done` retire one.
     func answerRoute(_ body: Data, _ reply: Reply) {
-        guard let r = try? JSONDecoder().decode(AnswerRequest.self, from: body) else {
+        guard var r = try? JSONDecoder().decode(AnswerRequest.self, from: body) else {
             reply.send(400, askBody(["error": "expected JSON {question, text, task} or {done}"])); return
         }
         if let id = r.done {
@@ -42,6 +59,11 @@ extension Store {
             dismissAnswer(id)
             reply.send(200, askBody(["done": id]))
             return
+        }
+        if let ref = r.taskID ?? r.task.map(String.init) {
+            guard let t = findTask(ref, in: tasks.items) else { reply.send(400, askBody(["error": "no task \(ref) in Tasks.md"])); return }
+            r.task = t.number
+            r.taskID = t.key
         }
         let made = saveAnswer(r, into: answers, id: String(nextAnswer), at: ISO8601DateFormatter().string(from: Date()))
         guard let id = made.id else { reply.send(400, askBody(["error": made.error ?? "bad answer"])); return }
@@ -52,7 +74,7 @@ extension Store {
         reply.send(200, askBody(["id": id]))
     }
 
-    /// × on a card (Peter) or `boss answer --done` (manager).
+    /// × on a card (the user) or `boss answer --done` (manager).
     func dismissAnswer(_ id: String) {
         answers.removeAll { $0.id == id }
         foldedAnswers.remove(id)
@@ -128,7 +150,7 @@ extension Store {
         persist()
     }
 
-    /// Peter answered `team`'s NEEDS-HUMAN in its tile: the pinned questions about it are answered too.
+    /// The user answered `team`'s NEEDS-HUMAN in its tile: the pinned questions about it are answered too.
     func closeAsks(team: String, answer: String) {
         let gone = asksClosed(byTeam: team, asks: asks, tasks: tasks.items)
         guard !gone.isEmpty else { return }

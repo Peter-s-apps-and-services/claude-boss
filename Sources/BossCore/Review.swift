@@ -120,16 +120,16 @@ public func isReviewable(_ path: String, home: String) -> Bool {
     return false
 }
 
-/// Counted in the REVIEW chip / tab: unchecked, and the task is not done yet. A done
-/// task's items drop out unless the team flagged the line "(needs <user>)"; they still
+/// Counted in the REVIEW chip / tab: unchecked. With taskDone (the caller passes it for a
+/// cancelled task) items drop out unless the team flagged the line "(needs <user>)"; they still
 /// show in its LOG and REVIEW sheets. Matched on the raw line: the flag may sit in the
 /// note or, without a dash, end up glued to the path.
 public func countsTowardReview(_ item: ReviewItem, taskDone: Bool, user: String) -> Bool {
     !item.reviewed && (!taskDone || item.raw.lowercased().contains("(needs \(user.lowercased()))"))
 }
 
-/// One team log's unchecked review items: `open` counts for its open tasks, `needs` (lines
-/// flagged "(needs <user>)") for its done or cancelled ones. Pass only reviewable items.
+/// One team log's unchecked review items: `open` counts for its open and done tasks, `needs`
+/// (lines flagged "(needs <user>)") for its cancelled ones. Pass only reviewable items.
 public struct ReviewCount: Equatable, Sendable {
     public let open: Int, needs: Int
     public init(_ items: [ReviewItem], user: String) {
@@ -138,12 +138,11 @@ public struct ReviewCount: Equatable, Sendable {
     }
 }
 
-/// The REVIEW chip / tab count for one task, by its own status: a done or cancelled task
-/// shows only "(needs <user>)" lines, so a manager that forgets to tick lines leaves no chip.
-/// Other open tasks of the same team keep the full count.
+/// The REVIEW chip / tab count for one task, by its own status: a done task keeps every
+/// unticked line (ticked ones are gone), a cancelled one shows only "(needs <user>)" lines.
 public func reviewChipCount(_ status: TaskStatus, _ c: ReviewCount?) -> Int {
     guard let c else { return 0 }
-    return status == .done || status == .cancelled ? c.needs : c.open
+    return status == .cancelled ? c.needs : c.open
 }
 
 /// Review documents shown inside the app (Markdown sheet) instead of their default app.

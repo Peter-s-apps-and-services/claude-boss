@@ -7,6 +7,7 @@
 - `slack-files` - Starter: Send files to Slack
 - `log` - Starter: Install /log session notes
 - `calendar` - Starter: Connect Google Calendar
+- `team-rules` - Starter: Add recommended team rules
 - `first-task` - Starter: Write your first real task
 
 How mgr uses them:

@@ -1,12 +1,12 @@
-# Decisions made while building v0.1 (Peter was AFK)
+# Decisions made while building v0.1 (the user was AFK)
 
 Each decision is reversible. "Undo" says how.
 
-1. **Name: "Claude Boss".** I used it as a placeholder in the mockup, and Peter approved the mockup. Undo: rename it in `Package.swift`, `scripts/bundle.sh` and `TitleBar`.
+1. **Name: "Claude Boss".** I used it as a placeholder in the mockup, and the user approved the mockup. Undo: rename it in `Package.swift`, `scripts/bundle.sh` and `TitleBar`.
 2. **Terminals are ink on ivory, like the rest of the app** (this replaced dark terminals on Nov 1).
     - **Background:** one token, `Theme.paper` = `#F1EAD8`, shared by the chrome and every terminal. `#F7F3E8` still read as white.
     - **Ink:** `#141413`, 15.4:1 on paper. Secondary text `Theme.mute` = `#4A4740`, 7.7:1. The old `#8A8780` was 3:1.
-    - **Claude Code's theme:** sessions get `"theme": "light"` through the per-session `--settings`. Peter's global theme is untouched.
+    - **Claude Code's theme:** sessions get `"theme": "light"` through the per-session `--settings`. The user's global theme is untouched.
     - **Contrast floor:** Claude Code's grays are RGB and its faint text blends toward the background, so `minimumContrastRatio = 7` (WCAG AAA) darkens any glyph below 7:1 at draw time.
     - **ANSI palette:** darkened for ivory. Yellow is amber, white is gray, and both grays are 7.7:1.
     - **Borders:** one weight, `Theme.line` = 2pt ink, between every grid cell, column, header and footer. List rows use the quieter `Theme.rule` hairline. There's no frame around a terminal inside its tile.
@@ -53,20 +53,20 @@ Each decision is reversible. "Undo" says how.
 23. **Import session (boss-import).**
     - The button sits on the first free slot, not in a header, because that slot is where the session lands. It opens a sheet; picking a session asks for a team name (suggested from the folder) and a task (default: the session's title).
     - The title is the session's `/rename` title, else Claude Code's AI title, else the first typed prompt. Only the first 512 KB of each transcript is read, because they reach 80 MB. The list is the newest 60 sessions by file modification time, which is also "last activity".
-    - The tile resumes with `--resume <id> --name <team>` and the team system prompt, plus a `[BOSS] IMPORTED` first prompt that repeats the full team rules (`importBrief`). A resumed session with a long history largely ignores `--append-system-prompt`: ai-url-labler asked Peter plain questions without `NEEDS-HUMAN:`, so its tile never went red. The brief is one line, because the trust-prompt fallback types it into the terminal, where a newline would press Enter. Tiles are keyed by session (`.id`), not by slot: a tile moving into a closed tile's slot otherwise showed the dead terminal. `--name` is now passed on every resume; for Boss's own sessions it is the same name again.
+    - The tile resumes with `--resume <id> --name <team>` and the team system prompt, plus a `[BOSS] IMPORTED` first prompt that repeats the full team rules (`importBrief`). A resumed session with a long history largely ignores `--append-system-prompt`: ai-url-labler asked the user plain questions without `NEEDS-HUMAN:`, so its tile never went red. The brief is one line, because the trust-prompt fallback types it into the terminal, where a newline would press Enter. Tiles are keyed by session (`.id`), not by slot: a tile moving into a closed tile's slot otherwise showed the dead terminal. `--name` is now passed on every resume; for Boss's own sessions it is the same name again.
     - The tile keeps the session's original `cwd`, not the symlink-resolved path, because the transcript folder is named after it and `launch` falls back to a fresh start when it can't find the transcript.
     - "May be open elsewhere" means the transcript changed in the last 2 minutes. The sheet asks for a confirm tick and `boss import` refuses without `--force`. A session already in a tile is always refused.
-    - The manager is told to use `boss import` only when Peter asks.
+    - The manager is told to use `boss import` only when the user asks.
 24. **YES / NO / REPLY on NEEDS-HUMAN tiles (boss-answer).**
     - The red NEEDS YOU box on a team tile shows the question with YES, NO and REPLY… buttons. REPLY… opens a one-line field with SEND (Enter also sends) and ×.
-    - A click types the answer into that session's own terminal through `Session.type`, as Peter's keystrokes plus Enter, and clears the red at once. It never goes through mgr or SendMessage.
+    - A click types the answer into that session's own terminal through `Session.type`, as the user's keystrokes plus Enter, and clears the red at once. It never goes through mgr or SendMessage.
     - The buttons appear only for an open NEEDS-HUMAN question, never for a permission request, a terminal dialog or a crash: there, typed text could answer the wrong prompt.
     - `typedAnswer` (BossCore) turns newlines and control characters into spaces, because a newline would press Enter mid-answer and Esc or Ctrl-C would drive the TUI. An empty answer sends nothing.
     - Open questions are saved per session id in `state.json`, written whenever a question opens or a prompt is submitted, and restored on relaunch. Before this, a relaunch showed a waiting tile as IDLE. Known edge: if a resume falls back to a fresh start, the saved question stays until the first prompt clears it.
     - Skipped buttons in the manager column, because it has no waiting list.
 25. **Configurable colors (boss-colors). This supersedes the fixed colors in #2.**
     - **COLORS** in the title bar (next to TEXT -/+) opens a sheet with:
-        - Seven presets. Light: IVORY (the old look, byte for byte), PAPER (cool near-white) and SEPIA. Dark, on a second row: DARK, SOOT (warm charcoal + ivory), NIGHT (indigo + cream, Tokyo Night hues) and NOIR (near-black, full ivory frames). The three newer dark presets were picked by Peter from five mockups (boss-dark, 2026-11-04). Every hue is at least 4.5:1 on the background and on the message box, and frames are at least 7:1.
+        - Seven presets. Light: IVORY (the old look, byte for byte), PAPER (cool near-white) and SEPIA. Dark, on a second row: DARK, SOOT (warm charcoal + ivory), NIGHT (indigo + cream, Tokyo Night hues) and NOIR (near-black, full ivory frames). The three newer dark presets were picked by the user from five mockups (boss-dark, 2026-11-04). Every hue is at least 4.5:1 on the background and on the message box, and frames are at least 7:1.
         - Native pickers for the core colors: Background, Text, Muted text, Borders, Accent (needs you) and Message box.
         - Pickers for the 12 terminal hues.
         - RESET TO DEFAULT (Ivory).
@@ -82,13 +82,13 @@ Each decision is reversible. "Undo" says how.
             - Under `light-ansi`: the row is `ESC[47m` (slot 7).
             - The only truecolor left is the transient "thinking" spinner label, `rgb(153,153,153)`. The 7:1 floor still applies to it.
     - The 7:1 drawing floor (`minimumContrastRatio = 7`) stays, so a hue or custom color picked below 7:1 is drawn darker (or lighter on Dark) than its swatch. Ivory's three bright hues are 4.18–4.44:1 on ivory, kept exact for byte-for-byte Ivory. The other presets hold all hues at 4.5:1 or more.
-    - Peter's status line uses ANSI green and blue only, so it follows the palette.
+    - The user's status line uses ANSI green and blue only, so it follows the palette.
     - Test hooks on the manager-token `/api/action`: `{"action":"palette","preset":"dark"}` and `{"action":"colors"}` (toggles the sheet).
     - `/api/snapshot` captures an open sheet and reports `visible` and each terminal's real background and foreground. Terminal pixels come out blank when the window is occluded, because SwiftTerm pauses drawing then.
     - Undo: `git checkout` Theme.swift, ColorsView.swift and the `theme` key in `sessionSettingsJSON`.
 26. **Task numbers and themed scroll bars (boss-tasklist).**
     - Each task gets `TaskItem.number`: its 1-based position among the real tasks in Tasks.md, which is also its priority order. Headings, prose and unreadable lines get no number. It is set at parse time, so a task shows the same number under every filter tab. The row shows it before the checkbox in muted mono, right-aligned to the width of the largest number.
-    - Scroll bars: `main.swift` writes `AppleShowScrollBars = WhenScrolling` into the app's own defaults domain before any window opens. It shadows Peter's global "Always" (or the legacy bars a connected mouse brings) for Claude Boss only, and covers every NSScrollView, TextEditor included. `register(defaults:)` would not work, because that domain ranks below the global one. Verified with a probe binary: "Always" in the app domain gives legacy, "WhenScrolling" gives overlay. Undo: `defaults delete <bundle id> AppleShowScrollBars`.
+    - Scroll bars: `main.swift` writes `AppleShowScrollBars = WhenScrolling` into the app's own defaults domain before any window opens. It shadows the user's global "Always" (or the legacy bars a connected mouse brings) for Claude Boss only, and covers every NSScrollView, TextEditor included. `register(defaults:)` would not work, because that domain ranks below the global one. Verified with a probe binary: "Always" in the app domain gives legacy, "WhenScrolling" gives overlay. Undo: `defaults delete <bundle id> AppleShowScrollBars`.
     - SwiftUI ScrollViews also get `ThemedScroller` (Scrollers.swift), installed by `.themedScroller()` on the scroll content. It draws a slim square knob in the palette's `mute` color and no track. TextEditor keeps the system overlay knob.
     - Terminals are unchanged: SwiftTerm already uses its own overlay scroller (`labelColor` at 55%), which follows `NSApp.appearance`, and `applyTheme` sets that from the palette.
 27. **RELOAD skills + plugins (boss-reload).**
@@ -96,13 +96,13 @@ Each decision is reversible. "Undo" says how.
     - Fixed in `Session.flush`: a second `type()` while one message was mid-send sent its text before the first Enter, so both merged into one prompt (`/reload-skills/reload-plugins`). A `sending` flag now sends messages strictly one after another.
     - Test hook: `/api/action {"action":"reload"}`.
 28. **Stable code signing (boss-sign).**
-    - Ad-hoc signing (`codesign --sign -`) gave every rebuild a new code identity, so macOS dropped the Screen Recording and microphone grants each time. Claude sessions inside the app get their screen and mic requests attributed to Claude Boss, so Peter was asked again and again.
+    - Ad-hoc signing (`codesign --sign -`) gave every rebuild a new code identity, so macOS dropped the Screen Recording and microphone grants each time. Claude sessions inside the app get their screen and mic requests attributed to Claude Boss, so the user was asked again and again.
     - `scripts/make-signing-cert.sh` (optional, one time) creates a self-signed "Claude Boss Dev" certificate: RSA 2048, extended key usage codeSigning, 10 years. It is imported into the login keychain with `-T /usr/bin/codesign` and trusted with `add-trusted-cert -p codeSign` in the user's trust settings only, never admin or system.
     - `bundle.sh` signs with "Claude Boss Dev" when `security find-identity -p codesigning` lists it, otherwise ad-hoc with a one-line note, so colleagues are unaffected.
     - No explicit designated requirement: codesign's default for this cert is `identifier "com.peterv.claudeboss" and certificate leaf = H"<cert hash>"`, which stays the same as long as the cert does. Recreating the cert changes it, and the grants have to be given once more.
     - Undo: delete the certificate in Keychain Access, `git checkout scripts/bundle.sh`.
 29. **GCLOUD AUTH button (boss-auth).**
-    - Plain `Process` runs, stdin /dev/null, no Claude session, no terminal sheet (Peter's direction). A step that needs input or a callback that never comes is killed after 5 minutes and reported as "timed out" in the title bar, so the UI never blocks.
+    - Plain `Process` runs, stdin /dev/null, no Claude session, no terminal sheet (the user's direction). A step that needs input or a callback that never comes is killed after 5 minutes and reported as "timed out" in the title bar, so the UI never blocks.
     - gcloud is found in the usual install paths, else via `zsh -lc 'command -v gcloud'`; not found = button hidden.
     - Dot: `auth print-access-token` and `auth application-default print-access-token` both exit 0. Checked every 10 min (2s timer gate) and after a login.
     - Not run in the real app: the login needs a browser. Compiled, unit-tested (error shortener), and the two check commands verified from the shell.
@@ -137,13 +137,13 @@ Each decision is reversible. "Undo" says how.
 
 34. **AFK is state, delivered when idle; title-bar notices (boss-afkfix).**
     - AFK messages merged in Claude Code's queue when typed into a busy session. `BossCore/Afk.swift` (AfkDelivery, tested) keeps one pending state per session. It sends only while the session is quiet (`isQuietForRelaunch`), 5 s apart. Toggling back cancels. Restored sessions count as unknown, so any toggle is sent. A new or relaunched session is `fresh` (not AFK). The 2 min overdue note fires once and stays pending.
-    - Team tiles with an open question are skipped (AFK typed there reads as an answer and clears the red). The manager is exempt. Consequence: a team that is asking when Peter leaves only hears AFK ON after it is answered. The overdue note is error level, so it is still there when Peter is back.
+    - Team tiles with an open question are skipped (AFK typed there reads as an answer and clears the red). The manager is exempt. Consequence: a team that is asking when the user leaves only hears AFK ON after it is answered. The overdue note is error level, so it is still there when the user is back.
     - Skipped: an AFK state file for sessions to read. Add it if teams need to know AFK mid-turn.
     - `BossCore/Notices.swift`: the kind is the text before the first ":", so call sites need no kind names. `Store.error` stays as a setter shim (posts an error; nil is a no-op, use `notices.clear(prefix:)`).
     - `clearsDialog`: only main-agent UserPromptSubmit/PostToolUse/Stop clear `dialogOpen`. Docs say subagent tool hooks carry `agent_id`. That it is absent in the main session is inferred from its definition, not stated.
     - Undo: delete Afk.swift, Notices.swift, AfkNoticesTests.swift; restore direct `type(afkOnMessage)` calls and the `error` var + TitleBar text.
 
-- **App icon stays the original** (ink-and-paper 3x3 grid, one red tile). Eight Gemini-generated alternates (assets/icon, crab-free from round 2) were compared on Nov 2; Peter kept the original. Second choice is the crown over `>_` (assets/icon/alt-crown, `scripts/set-icon.sh crown`).
+- **App icon stays the original** (ink-and-paper 3x3 grid, one red tile). Eight Gemini-generated alternates (assets/icon, crab-free from round 2) were compared on Nov 2; the user kept the original. Second choice is the crown over `>_` (assets/icon/alt-crown, `scripts/set-icon.sh crown`).
 
 - **ask-run --interactive uses `open -a Terminal x.command`, not AppleScript** (2026-11-02, boss-ux). osascript needs Automation permission per signed binary. A rebuilt or `build/` copy likely lacked it (not confirmed from TCC logs), and the run waited 10 min for an exit file. The `.command` file sits in a private 0700 temp dir, is 0700 itself, and is deleted after the run. Cost: the Terminal window is no longer closed for you.
     - The run sheet is gated on "no other sheet open", because SwiftUI drops a second sheet. Its binding setter is a no-op, so gating can never cancel a run: CANCEL/Esc is the only way out.
@@ -159,7 +159,7 @@ Each decision is reversible. "Undo" says how.
     - A row click on a `.md` / `.markdown` / `.txt` item opens a DOCUMENT sheet (MarkdownView, title = file name) with ◂ REVIEW, OPEN IN APP (the old external open) and MARK REVIEWED (the same line-checked write). OPEN ALL still opens externally. Other types are unchanged. Reads the first 128 KB (MarkdownView is not lazy), decoded leniently.
     - Images: only a line that is just `![alt](src)` renders, resolved against the doc's folder (or `~/`), and only when `reviewTarget` says `.open` and it is an image (`BossCore.splitDocImages`, tested: `../` out of home and symlinks out are refused). Inline images in a paragraph stay text.
     - Links in the sheet: http/https/mailto go to the system; anything else (`file://`) is dropped, since a team-written link could otherwise launch a script past the executable check.
-    - REVIEW chip / tab: a team's items stop counting once every task with that team is `[x]` (`[-]` still counts), unless the item line contains "(needs <user>)" (`countsTowardReview`, tested). They stay in the LOG sheet's REVIEW button and the REVIEW sheet. The team prompt now mentions the flag.
+    - REVIEW chip / tab: a done `[x]` task keeps its unticked items (ticked ones are gone); a cancelled `[-]` task's items count only when the line contains "(needs <user>)" (`countsTowardReview`, `reviewChipCount`, tested). Until 2026-11-13 done tasks needed the flag too; the user wanted unticked items of done tasks to show (boss-health-review). They stay in the LOG sheet's REVIEW button and the REVIEW sheet. The team prompt now mentions the flag.
     - Undo: route the row click back to `openReview`, drop `.reviewDoc`, and use `!reviewed` again in `scanReviews`.
 
 36. **API safety (m2-api: Q16, Q34, Q35).**
@@ -170,14 +170,14 @@ Each decision is reversible. "Undo" says how.
     - REVIEW opens only an allow-list of document, image and media types (`openableExtensions`); everything else (`.afploc`, `.ftploc`, extensionless, scripts) is revealed in Finder. `.html` stays openable on purpose: the Rules make HTML deliverables reviewable, and browsers sandbox `file://` pages.
     - Undo: `git revert` the m2-api commit.
 
-### Proposal for Peter (not built): one git worktree per team (boss-speed, 2026-11-02)
+### Proposal for the user (not built): one git worktree per team (boss-speed, 2026-11-02)
 Problem: every claude-boss team edits one checkout and shares one `.build`. On Nov 2 this caused 6 builds broken by another team's half-done edit, SwiftPM lock waits, and 17–34 min of lost time (results/slowness-report-2026-11-02.md). The test.sh change above removes most of the breakage (app edits no longer reach the tests); BossCore edits still collide.
 
 - **When:** `boss spawn` gets a worktree only if another live tile already works in the same git repo (`git rev-parse --show-toplevel` of both dirs match). A lone team keeps working in the real checkout, as today. Override: `--worktree` / `--no-worktree`.
 - **Where: a fixed pool of slots, not one folder per team.** `<repo>/.claude/worktrees/slot-<n>` (the proposal adds `.claude/worktrees/` to .gitignore). Measured: swift-build keys its cache on absolute paths, so an APFS clone of `.build` into a new path saved only 5 s (25 s against 30 s clean test build; the first app build there still took 54 s). A slot that keeps its path keeps a warm `.build`: after the first use, test runs cost seconds again. The app records which team holds which slot in state.json.
 - **Start:** `git worktree add --detach <slot> HEAD` the first time; when a slot is reused, `git -C <slot> checkout --detach <main HEAD> && git -C <slot> clean -fdx -e .build`, but only after its previous patch was applied (below). The tile's `dir` is the slot. The brief says: "you are in a worktree of <repo>; the main checkout is <path>; don't edit it".
 - **Uncommitted work in main:** the worktree starts from HEAD, so it does not see another team's uncommitted edits. Fine for independent tasks. A team that builds on unmerged work should run in the main checkout (`--no-worktree`) or start after that team is merged back.
-- **Merge back (at DONE, no commits; keeps Peter's no-auto-commit rule):** a `boss merge <team>` route, which mgr calls when it gets DONE. Per changed file (`git -C <slot> add -A -N` so new files show, then `git -C <slot> diff HEAD --name-status`):
+- **Merge back (at DONE, no commits; keeps the user's no-auto-commit rule):** a `boss merge <team>` route, which mgr calls when it gets DONE. Per changed file (`git -C <slot> add -A -N` so new files show, then `git -C <slot> diff HEAD --name-status`):
     - Modified: `git merge-file -L main -L base -L <team> <main>/<f> <(git show HEAD:<f>) <slot>/<f>`. This merges into the main working file even when it is dirty, which it always is: nobody commits, and CHANGELOG.md has every team's lines. Overlapping edits leave conflict markers; the exit code is the conflict count.
     - Added: copy the file in (if main has a different file at that path, treat it as a conflict). Deleted: remove the file, only if main's copy still equals HEAD.
     - Checked in a scratch repo: `git apply --3way` refuses a dirty target ("does not match index"); plain `git apply` works for edits that don't overlap but rejects the whole file when they do. `merge-file` handled both cases.
@@ -186,13 +186,13 @@ Problem: every claude-boss team edits one checkout and shares one `.build`. On N
     - Before merging, `git -C <slot> diff HEAD --binary` is saved to `~/Library/Application Support/ClaudeBoss/patches/<team>-<time>.patch` as a record.
 - **Stop:** `boss stop` of a team with an unmerged slot refuses (says "merge first"), unless `--discard`.
 - **Ponytail line:** a fixed slot count (4) at first; more slots when more than 4 teams share a repo at once.
-- **Open questions for Peter:** (1) OK that teams in a worktree never see each other's unfinished work until DONE? (2) Pool location inside the repo (`.claude/worktrees`, gitignored) or outside it (`~/Library/Application Support/ClaudeBoss/worktrees`)? Inside keeps CLAUDE.md and project settings working; Claude Code's per-project memory is keyed by path, so a slot would get its own memory either way (to verify). (3) Build it after the test.sh change has run for a day, to see how much contention is left?
+- **Open questions for the user:** (1) OK that teams in a worktree never see each other's unfinished work until DONE? (2) Pool location inside the repo (`.claude/worktrees`, gitignored) or outside it (`~/Library/Application Support/ClaudeBoss/worktrees`)? Inside keeps CLAUDE.md and project settings working; Claude Code's per-project memory is keyed by path, so a slot would get its own memory either way (to verify). (3) Build it after the test.sh change has run for a day, to see how much contention is left?
 
 ## Home Edition (2026-11-02, boss-home)
 - **One binary, two bundles.** `bundle.sh` writes `Claude Boss.app` (`com.peterv.claudeboss`) and `Claude Boss Home.app` (`com.peterv.claudeboss.home`) from the same release build. The edition comes from the Info.plist key `BossEdition=home`, plus `BossClaudeConfigDir`. A bundle without the key is the work app, with exactly the old values. Rejected: an env var, because UPDATE's `open` relaunch drops it and it can't give a separate Dock name, icon or defaults; and a fork or branch, which would need merging to get updates.
 - **Accounts:** a bundle setting, not inheritance. Work unsets `CLAUDE_CONFIG_DIR` after `.zshrc`. Home exports its own dir there (`Edition.shellAccountLine`) and also sets it in the session env and ask-run. Gcloud and UPDATE never run claude, so they keep stripping it in both apps. `~` in the config dir resolves against the real home (getpwuid), so a test instance under `CFFIXED_USER_HOME` still uses the real personal login. `claudeHome` (usage, IMPORT, SKILLS/RULES, statusline hand-off) follows the same dir.
 - **No collisions:** App Support is `ClaudeBoss-home` (`-home-test` in a test instance), the manager is `homemgr` (`homemgr-test`), teams start with `home-` (`home-test-`), and REMOTE uses `Claude Boss Home mgr`.
-- **Home never migrated v0.1's config** (it would pick up the work vault; the migration is gone since M2). Its SETUP suggests `~/Documents/Claude Boss Home` and the home folder as projects folder: no Peter-specific path, and it probes nothing (the work projects folder is no personal default). No blocked dirs.
+- **Home never migrated v0.1's config** (it would pick up the work vault; the migration is gone since M2). Its SETUP suggests `~/Documents/Claude Boss Home` and the home folder as projects folder: no personal path, and it probes nothing (the work projects folder is no personal default). No blocked dirs.
 - **Look:** the same grid icon with the red tile hue-shifted to blue (`scripts/make-icon-home.swift`, checked in as `Resources/AppIcon-home.icns`). Header `CLAUDE BOSS · HOME`, window title "Claude Boss Home", default palette PAPER. Its UserDefaults are separate because the bundle id is.
 - **UPDATE:** `installedApp` and relaunch use the app's own bundle name. Home is opt-in (mgr, for colleagues who share the app): a plain install.sh installs only the work app, and `install.sh --home` adds Home. From then on, install.sh (and so UPDATE) rebuilds every edition that is installed, so UPDATE in either app updates both. `bundle.sh` always builds both bundles, since the second is only a copy and a codesign. The other app notices within 60 s that its installed Info.plist changed and offers UPDATE/relaunch.
 - **Test-instance caveat:** `CFFIXED_USER_HOME` does not isolate UserDefaults (cfprefsd writes the real `~/Library/Preferences/<bundle id>.plist`). Only the window frame landed there during testing; it was removed.
@@ -214,8 +214,8 @@ Problem: every claude-boss team edits one checkout and shares one `.build`. On N
 
 ## AFK and REMOTE are states the manager reads (2026-11-03, boss-toggles)
 - `boss state` (GET `/api/state`, manager token) prints `{afk, remote, dayClosed, afkSince, remoteSince, dayClosedSince}` (ISO 8601; a since is absent until its flag is seen changing). The since times persist in state.json next to the existing `afk`/`remote`/`dayClosed` keys, which email-watch keeps reading unchanged. Served from the live store rather than the CLI reading state.json: BOSS_PORT already points at the right instance, so the CLI never has to work out the work/Home/test support folder.
-- The manager prompt says: run `boss state` before asking Peter; both off = ask normally; AFK = decide the most reversible option, log why, still pin it; REMOTE = also send a phone push (PushNotification / SendUserFile proactive).
-- Teams never hear AFK (Peter's call): a team that needs a decision messages the manager "Question for Peter: …" and waits. The manager answers or pins it with `boss ask --team`. NEEDS-HUMAN in a team tile only when the manager says so, because the team's own permission check needs Peter's approval typed there.
+- The manager prompt says: run `boss state` before asking the user; both off = ask normally; AFK = decide the most reversible option, log why, still pin it; REMOTE = also send a phone push (PushNotification / SendUserFile proactive).
+- Teams never hear AFK (the user's call): a team that needs a decision messages the manager "Question for <user>: …" and waits. The manager answers or pins it with `boss ask --team`. NEEDS-HUMAN in a team tile only when the manager says so, because the team's own permission check needs the user's approval typed there.
 - Messages: only AFK ON is typed, into the manager only, one line, no `/give-it-your-best` (that ran a whole skill and churned context). Why keep it at all: a manager idling on a pinned question has nothing else that makes it re-check `boss state`. AFK OFF is recorded but not typed: pinned questions are still there on return. A fresh or relaunched manager is not told; it reads `boss state`. AfkDelivery still guards against merged queued prompts.
 - Undo: restore team delivery in `toggleAFK`, the `afkDelivery.fresh` calls (spawn, import, startManager, relaunchManager), `afkOffMessage`, `afkSkill`, and the old prompt lines.
 
@@ -251,7 +251,7 @@ Problem: every claude-boss team edits one checkout and shares one `.build`. On N
 
 ## Background UPDATE (2026-11-04, boss-bgupdate)
 - **Stage, then swap.** `install.sh --stage <dir>` runs the normal build and copies `build/*.app` (both editions) to `<dir>.tmp`, then renames it to `<dir>` with a `.stamp` ("version sha"), so a half-finished build never looks ready. `--staged <dir>` copies each installed edition next to the old app and `mv`s it into place, then deletes the stage. The stage lives under `NSHomeDirectory()/Library/Caches/<bundle id>/`, so a test instance (CFFIXED_USER_HOME) keeps it in its fake home; a test instance also passes `INSTALL_DIR=<fake home>/Applications`, and `INSTALL_DIR` skips modules (they write the real `~/.claude`).
-- **No auto build (0.13.12).** The 30-min origin check only fetches, compares versions and blinks the dot; pull and build start only from a click on UPDATE (Peter, 2026-11-05; PRIVACY.md promised click-only). 3 failed checks in a row show UPDATE CHECK FAILED. Builds run through `stream` (no 60 s timeout). The pgrep guard stays.
+- **No auto build (0.13.12).** The 30-min origin check only fetches, compares versions and blinks the dot; pull and build start only from a click on UPDATE (the user, 2026-11-05; PRIVACY.md promised click-only). 3 failed checks in a row show UPDATE CHECK FAILED. Builds run through `stream` (no 60 s timeout). The pgrep guard stays.
 - **No mid-build cancel.** A newer commit during a build is picked up by the next check, which rebuilds over the stage. Killing `swift build` reliably needs a process group, which Foundation's Process doesn't give; a build is a few minutes.
 - **Dirty / diverged = UPDATE FAILED** (mgr). The background path never builds local HEAD instead of origin, and never stashes or resets. The reason and the first changed files are in the log.
 - **Staged sha compare** ignores `-dirty`: bundle.sh marks untracked files dirty, planUpdate ignores them, so without stripping it every check would rebuild.
@@ -269,7 +269,7 @@ Problem: every claude-boss team edits one checkout and shares one `.build`. On N
 
 ## Background test instances (2026-11-08, boss-bg-test)
 
-- **`BOSS_BACKGROUND=1`** (set by `scripts/test-instance.sh`): no `activate` at launch, on ask-run, from a second copy or on an update relaunch (`open -g`), and the window is ordered back. Testing teams kept taking Peter's keyboard and display. Sessions never inherit it (all `BOSS_*` are stripped).
+- **`BOSS_BACKGROUND=1`** (set by `scripts/test-instance.sh`): no `activate` at launch, on ask-run, from a second copy or on an update relaunch (`open -g`), and the window is ordered back. Testing teams kept taking the user's keyboard and display. Sessions never inherit it (all `BOSS_*` are stripped).
 - **Test hook** `POST /api/action {"action":"type","name":...,"text":...}` writes raw bytes to that session's pty, so a test can type into a background window. Test instances (`BOSS_VAULT`) only: on the real app, raw pty writes on the manager token would let the manager answer a team's permission prompts.
 - **Terminal text is read with `/api/peek`, never from pixels.** An occluded window (and a locked screen) blanks SwiftTerm in `screencapture -l` as well as in `/api/snapshot`.
 
@@ -280,3 +280,19 @@ Problem: every claude-boss team edits one checkout and shares one `.build`. On N
 - **MONO FONT** picker in THEME: SF Mono (default) plus every installed fixed-pitch family (NSFontManager, `isFixedPitch`). `monoFont` in UserDefaults; a family no longer installed loads as SF Mono at launch (the pref is kept). Used by `Theme.mono` (all chrome) and `Theme.terminalFont` (medium weight, falling back to SF Mono). A change re-runs `applyFonts`; setting `TerminalView.font` makes SwiftTerm recompute the cell size and resize the pty, the same path TEXT -/+ uses.
 - **Bundled fonts** (SIL OFL 1.1, licenses in `Resources/Fonts/OFL-*.txt`): JetBrains Mono v2.304 (github.com/JetBrains/JetBrainsMono release zip, files identical to the v2.304 tag), IBM Plex Mono 2.5.0 (release zip matches GitHub's sha256 digest) and IBM Plex Sans 1.1.0 (files identical to the tag); Regular, Medium and Bold only, 1.9 MB. `Resources/Fonts/SHA256SUMS` pins them (FontFilesTests). bundle.sh copies the folder; they are registered for this process only (`CTFontManagerRegisterFontURLs`, `.process`) before the font list is built. A debug build run from .build lists none of them.
 - Live: ThemeStore is @Observable, so views using `Theme.mono` / `Theme.prose` redraw on change.
+
+## Shipping the starter skills, team rules and pre-push gate (2026-11-13, boss-ship-skills)
+- **Generic copies, not links.** The seven skills are copied into `starter/skills/` with personal names, paths and team names removed. The live preview URL and `~/Downloads/claude-review` stay: they are documented Claude Boss features. StarterTests' leak regex covers the whole kit.
+- **Dependencies are a hint, not an auto-install.** `REQUIRES` lists bundled names only (anything else is ignored, so it can never point at a path), followed transitively; install reports the missing ones and the manager offers them, because a skill is only ever installed after a yes.
+- **Team rules are a starter task, not prompt text.** Rules are the user's to pick and edit, so they go into Rules.md through the same opt-in as other starter tasks. Only rules the prompts don't already carry are offered, to avoid saying the same thing twice.
+- **The pre-push module is gitleaks only.** The original gate also ran company CI and PR checks; those depend on one org's setup and stay out. Missing gitleaks or an internal error never blocks a push; only a finding does. It sets `core.hooksPath` and refuses to replace a different one.
+- **Contributor skills live in `.claude/skills/`** of the repo, so they load for anyone working in a clone and never ship to users.
+
+
+## The app pins email-watch queue lines itself (2026-11-15, boss-email-pin)
+
+- **The app tails queue.jsonl, not the manager.** A Monitor expires every 30 min and is lost on relaunch, so mgr re-armed it ~90 times over two idle days. The 15 s MAIL check now pins each new complete line (a half-written last line waits) through the same code as `boss ask --from-queue`, then writes acked.txt atomically. A bad line is logged and skipped so it never stalls the queue.
+- **Own count in state.json (`queuePinned`), acked.txt is a mirror.** A manager on the old prompt still adds 1 to acked.txt after each answer; if the app trusted that file, the double bump would skip lines. acked.txt is read once, as the starting point on the first run of this build (lines after it are the ones the old manager pinned and the user has not answered); missing or not a number starts at the end, so the queue history is never pinned. A truncated queue drops the count to its line count.
+- **Never pinned twice.** Pins carry `[mail n]`; both paths compare the text without that tag, so pins made by the old prompt still match. `--from-queue n` for a line the app already counted returns the open pin, or nothing once answered (an old-prompt manager's Monitor can fire minutes later). Re-asking after Later is `boss ask --later <n>`, the only way to pin a counted line again. The count is persisted before acked.txt is written, and acked.txt is rewritten on every check where it differs.
+- **Never dropped.** At 15 open questions (`askMaxOpenEmail`; 5 of the 20 stay free for mgr and team asks) the pump and `--from-queue` stop at that line, posts an "Email not pinned" notice and retries every check. A malformed line is logged and skipped so it never stalls the queue.
+- Off in Home and test instances for free: it keys on `paths.emailWatchDir`, which is nil there.

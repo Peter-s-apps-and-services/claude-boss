@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: visual-qa-existing-page
+expected_outcome: |
+  Real-viewport screenshots at 390 and 1440, crops, a fresh-eyes reviewer agent and a numbered fix list.
+context:
+  scaffold_script: place-files.sh

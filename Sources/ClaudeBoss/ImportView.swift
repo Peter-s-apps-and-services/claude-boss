@@ -11,11 +11,11 @@ final class ImportModel {
     var loading = false
     var sessions: [PastSession] = []
     var picked: PastSession?
-    /// Filters the list by title or folder as Peter types.
+    /// Filters the list by title or folder as the user types.
     var query = ""
     var name = ""
     var task = ""
-    /// Peter confirmed a recently active session is closed in its other terminal.
+    /// The user confirmed a recently active session is closed in its other terminal.
     var confirmedClosed = false
     var error: String?
 
@@ -29,7 +29,7 @@ final class ImportModel {
     }
 
     /// The team name comes from the title (unique among live tiles); the task starts empty
-    /// because the title says what the session was, not what Peter wants next.
+    /// because the title says what the session was, not what the user wants next.
     func pick(_ s: PastSession, store: Store) {
         picked = s
         let taken = Set(store.teams.filter(\.isAlive).map(\.spec.name))
@@ -148,7 +148,7 @@ struct ImportSheet: View {
                 .accessibilityLabel("Task")
                 .onSubmit { model.submit(store) }
             if mayBeOpenElsewhere(p) {
-                // Two processes resuming one id fork its transcript: make Peter say it is closed.
+                // Two processes resuming one id fork its transcript: make the user say it is closed.
                 Toggle(isOn: Binding(get: { model.confirmedClosed }, set: { model.confirmedClosed = $0 })) {
                     Text("Changed \(p.lastActivity.formatted(.relative(presentation: .named))): it may still be open in another terminal. I closed it there, import anyway.")
                 }

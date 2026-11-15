@@ -1,7 +1,7 @@
 import Foundation
 
 /// `boss ask`: a question from the manager pinned under Q&A > QUESTIONS until
-/// Peter answers it, the manager clears it, or the task it is linked to is answered.
+/// The user answers it, the manager clears it, or the task it is linked to is answered.
 public struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let question: String
@@ -12,13 +12,20 @@ public struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
     public var taskTitle: String?
     /// Team whose tile answer also closes this (`--team`, else the task's team when asked).
     public var team: String?
+    /// The task's permanent ID (Tasks.md ` ^tXXXX`), set when pinned; older pins get it from `migrateAskLinks`.
+    public var taskID: String?
     public init(id: String, question: String, options: [String], task: Int?, taskTitle: String? = nil, team: String? = nil) {
         self.id = id; self.question = question; self.options = options; self.task = task; self.taskTitle = taskTitle
         self.team = team
     }
 
-    /// True for the task this question was linked to (number, and title when known).
-    public func isLinked(to t: TaskItem) -> Bool { task == t.number && (taskTitle == nil || taskTitle == t.title) }
+    /// True for the task this question was linked to: by ID, else (legacy pins) number and title when known.
+    public func isLinked(to t: TaskItem) -> Bool {
+        if let taskID { return t.key == taskID }
+        return task == t.number && (taskTitle == nil || taskTitle == t.title)
+    }
+    /// How messages name the task: ID, else the legacy number.
+    var taskRef: String? { taskID ?? task.map(String.init) }
 }
 
 /// Body of POST /api/ask (`--done` uses `done` alone).
@@ -26,10 +33,14 @@ public struct AskRequest: Codable, Sendable {
     public var question: String?
     public var options: [String]?
     public var task: Int?
+    /// `--task <id>`: the task's permanent ID (`task` is the legacy position).
+    public var taskID: String?
     public var team: String?
     public var done: String?
     /// `--from-queue <n>`: the app builds the question from email-watch queue.jsonl line n.
     public var fromQueue: Int?
+    /// `--later <n>`: re-pin line n after a Later answer (`--from-queue` skips lines the app already pinned).
+    public var again: Bool?
     public init(question: String? = nil, options: [String]? = nil, task: Int? = nil, team: String? = nil, done: String? = nil) {
         self.question = question; self.options = options; self.task = task; self.team = team; self.done = done
     }
@@ -37,6 +48,8 @@ public struct AskRequest: Codable, Sendable {
 
 public let askMaxQuestion = 4000
 public let askMaxOpen = 20
+/// Email pins (queue pump, `--from-queue`) stop here, so the last slots stay free for mgr and teams.
+public let askMaxOpenEmail = 15
 public let askMaxOptions = 8
 
 /// `"a | b|c"` -> ["a", "b", "c"]; empty pieces dropped.
@@ -54,11 +67,11 @@ public func splitOption(_ o: String) -> (label: String, explain: String) {
 }
 
 /// Validates a new question; nil error means `q` is ready to append.
-public func newQuestion(_ r: AskRequest, id: String, open: Int) -> (q: OpenQuestion?, error: String?) {
+public func newQuestion(_ r: AskRequest, id: String, open: Int, limit: Int = askMaxOpen) -> (q: OpenQuestion?, error: String?) {
     let text = (r.question ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return (nil, "question is empty") }
     guard text.count <= askMaxQuestion else { return (nil, "question longer than \(askMaxQuestion) chars") }
-    guard open < askMaxOpen else { return (nil, "\(askMaxOpen) questions already open; clear some with boss ask --done <id>") }
+    guard open < limit else { return (nil, "\(limit) questions already open; clear some with boss ask --done <id>") }
     var options: [String] = []   // deduped: each one is a button keyed by its text
     for o in (r.options ?? []).map({ $0.trimmingCharacters(in: .whitespaces) }) where !o.isEmpty && !options.contains(o) {
         options.append(o)
@@ -69,12 +82,34 @@ public func newQuestion(_ r: AskRequest, id: String, open: Int) -> (q: OpenQuest
     return (OpenQuestion(id: id, question: text, options: options, task: r.task, team: team?.isEmpty == false ? team : nil), nil)
 }
 
-/// Typed into the manager when Peter answers `q` in the app. Carries the question (trimmed),
+/// Legacy pins (position only) get the ID of the task they meant: the one with their title, else
+/// the one at their position. Pins with an ID, or whose task is gone, are left as they are.
+public func migrateAskLinks(_ asks: [OpenQuestion], tasks: [TaskItem]) -> [OpenQuestion] {
+    asks.map { q in
+        guard q.taskID == nil, let n = q.task else { return q }
+        let t = q.taskTitle.flatMap { title in tasks.first { $0.title == title } }
+            ?? (q.taskTitle == nil ? tasks.first { $0.number == n } : nil)
+        var m = q
+        m.taskID = t?.key
+        return m
+    }
+}
+
+/// Pins as (title, ID) pairs for `assignTaskIDs(previous:)`: on launch there is no previous parse, so a
+/// token dropped while the app was closed gets its pinned task's ID back instead of a new one.
+public func pinnedTasks(_ asks: [OpenQuestion]) -> [TaskItem] {
+    asks.compactMap { q in
+        guard let k = q.taskID, let title = q.taskTitle else { return nil }
+        return TaskItem(id: 0, status: .waiting, title: title, team: nil, dir: nil, waiting: nil, number: 0, key: k)
+    }
+}
+
+/// Typed into the manager when the user answers `q` in the app. Carries the question (trimmed),
 /// because a question can outlive the manager session that asked it.
 public func askAnswerMessage(_ q: OpenQuestion, _ text: String) -> String {
     var asked = typedAnswer(q.question) ?? ""
     if asked.count > 200 { asked = String(asked.prefix(200)) + "…" }
-    let task = q.task.map { ", task \($0)" } ?? ""
+    let task = q.taskRef.map { ", task \($0)" } ?? ""
     return "[BOSS] ANSWER Q\(q.id) (\"\(asked)\"\(task)): \(typedAnswer(text) ?? "")"
 }
 
@@ -84,7 +119,7 @@ public func asksClosed(byTeam team: String, asks: [OpenQuestion], tasks: [TaskIt
     return asks.filter { q in q.team == team || theirs.contains { q.isLinked(to: $0) } }
 }
 
-/// Typed into the manager when a pinned question closes because Peter answered in the team's tile.
+/// Typed into the manager when a pinned question closes because the user answered in the team's tile.
 public func askClosedInTileMessage(_ q: OpenQuestion, team: String, answer: String) -> String {
     var a = typedAnswer(answer) ?? ""
     if a.count > 300 { a = String(a.prefix(300)) + "…" }
@@ -93,11 +128,11 @@ public func askClosedInTileMessage(_ q: OpenQuestion, team: String, answer: Stri
 
 /// Typed into the manager when a pinned question closes because its task left [?].
 public func askClosedTaskMessage(_ q: OpenQuestion, task: TaskItem) -> String {
-    "[BOSS] Q\(q.id) closed: task \(task.number) \"\(typedAnswer(task.title) ?? "")\" left [?]"
+    "[BOSS] Q\(q.id) closed: task \(task.ref) \"\(typedAnswer(task.title) ?? "")\" left [?]"
 }
 
-/// A prompt Peter typed into a team tile, as opposed to app or manager text typed there.
-public func isPeterPrompt(_ prompt: String?) -> Bool {
+/// A prompt the user typed into a team tile, as opposed to app or manager text typed there.
+public func isUserPrompt(_ prompt: String?) -> Bool {
     guard let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return false }
     // ponytail: prefix heuristic; app lines start [BOSS] or /, wrapped peer messages start <.
     return !p.hasPrefix("[BOSS]") && !p.hasPrefix("/") && !p.hasPrefix("<")
@@ -124,7 +159,7 @@ public func askPrompts(_ input: JSONValue?) -> [AskPrompt] {
     }
 }
 
-/// The tool input with Peter's answers added: Claude Code then skips its terminal selector
+/// The tool input with the user's answers added: Claude Code then skips its terminal selector
 /// and hands the model "question → answer" (checked against Claude Code 2.x).
 public func askAnswered(_ input: JSONValue, _ answers: [String: String]) -> JSONValue {
     guard case .object(var o) = input else { return input }

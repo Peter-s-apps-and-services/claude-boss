@@ -3,7 +3,7 @@ import Foundation
 /// Q8: what closes the day. FINISH only asks everyone to log; the day is closed when the
 /// manager answers that FINISH with DAY CLOSED (it says so only after every team said
 /// LOGGED). A crash or quit in between must resume the teams on the next launch.
-/// ponytail: `finishSent` lives in memory, so after a crash mid-FINISH Peter presses FINISH
+/// ponytail: `finishSent` lives in memory, so after a crash mid-FINISH the user presses FINISH
 /// again; persist finishSentAt if that ever bites.
 public func closesDay(event: String, lastMessage: String?, finishSent: Bool) -> Bool {
     // A reply that merely mentions DAY CLOSED outside a FINISH must not end the day:

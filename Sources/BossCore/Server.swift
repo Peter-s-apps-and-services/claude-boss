@@ -19,7 +19,7 @@ public let sessionPaths: Set<String> = ["/hook", "/status"]
 public let notManagerError = "only the Claude Boss manager session can run boss commands (this process is not part of it)"
 
 /// One pending HTTP response. Answered at most once; `onGone` fires if the client
-/// disconnects first (Peter answered in the terminal, Claude Code cancelled the hook).
+/// disconnects first (the user answered in the terminal, Claude Code cancelled the hook).
 public final class Reply: @unchecked Sendable {
     private let conn: NWConnection
     private let queue: DispatchQueue

@@ -4,7 +4,7 @@ import Observation
 import SwiftTerm
 import BossCore
 
-/// A permission request held open until Peter clicks.
+/// A permission request held open until the user clicks.
 @MainActor @Observable
 final class PendingPermission: Identifiable {
     let id = UUID()
@@ -15,7 +15,7 @@ final class PendingPermission: Identifiable {
     let input: JSONValue?
     let suggestions: JSONValue?
     let reply: Reply
-    /// AskUserQuestion: its questions, and Peter's picks so far (question → labels, in click order).
+    /// AskUserQuestion: its questions, and the user's picks so far (question → labels, in click order).
     let prompts: [AskPrompt]
     var picks: [String: [String]] = [:]
     var typed = ""
@@ -56,10 +56,19 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     var costNow: Double = 0
     var startedAt = Date()
     /// False until the first hook arrives; a fresh session with no hooks after a while
-    /// is stuck on a startup screen (folder-trust prompt, login) that only Peter can answer.
+    /// is stuck on a startup screen (folder-trust prompt, login) that only the user can answer.
     var sawHook = false
+    /// Last hook of any kind; a working tile silent for long may be hung mid-turn (checkRecover).
+    var lastHookAt = Date()
+    /// hungMidTurn's cache, per transcript write: a tool call left open, the last conversation line.
+    @ObservationIgnored var toolScan: (mtime: Date, open: Bool, activity: Date?)?
+    /// Lines carried across a relaunch or quit (manager: AUTO-RECOVER and one-shot; team: one-shot), typed once it is ready.
+    @ObservationIgnored var carried: [String] = []
     /// The trust prompt is up and auto-trust is off: the user answers it in the terminal.
     var awaitingTrust = false
+    /// When the app auto-answered the trust prompt (it answers only once), as systemUptime:
+    /// monotonic, so a wall-clock change cannot shift the retry window.
+    var trustAnsweredAt: TimeInterval?
     /// Running subagents by agent_id (SubagentStart/Stop); `subagentsTotal` counts starts since launch.
     var subagents: [String: Date] = [:]
     var subagentsTotal = 0
@@ -73,14 +82,14 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     /// An open NEEDS-HUMAN question. Kept apart from `state` so a permission request
     /// arriving later (and being approved) cannot erase it; cleared by the next prompt.
     var question: String?
-    /// Peter's free-text answer while the REPLY field is open; nil when closed.
+    /// The user's free-text answer while the REPLY field is open; nil when closed.
     var replyDraft: String?
-    /// App messages queued behind Peter's draft (mirrors the courier, for the badge).
+    /// App messages queued behind the user's draft (mirrors the courier, for the badge).
     var waiting = 0
     var heldSince: Date?
     /// The waiting badge's popover is open.
     var heldOpen = false
-    /// Delivers app messages around Peter's draft; see Courier.
+    /// Delivers app messages around the user's draft; see Courier.
     @ObservationIgnored private(set) var courier: Courier!
     /// When the last held permission was answered; question buttons ignore clicks for 1 s after.
     @ObservationIgnored private var permissionClosedAt = Date.distantPast
@@ -90,7 +99,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     /// The terminal box that owns `terminal`: the newest one. Only it may (re)attach the terminal.
     @ObservationIgnored weak var host: NSView?
     @ObservationIgnored var onExit: ((Session) -> Void)?
-    /// Peter answered this session's NEEDS-HUMAN (tile buttons or typed in the terminal).
+    /// The user answered this session's NEEDS-HUMAN (tile buttons or typed in the terminal).
     @ObservationIgnored var onAnswered: ((Session, String) -> Void)?
 
     init(spec: LaunchSpec) {
@@ -141,7 +150,11 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
         precondition(!args.isEmpty)
         let wrapped = shellWrapped(args, edition: appEdition)
         startedAt = Date()
+        lastHookAt = startedAt
         sawHook = false
+        // Live, not dead: resuming a tile that quit at the trust prompt has no transcript, so it
+        // relaunches fresh on this Session (Store.launch) and can show a fresh trust prompt.
+        awaitingTrust = false; trustAnsweredAt = nil
         subagents = [:]; subagentsTotal = 0
         crashed = false
         exitReason = nil
@@ -159,7 +172,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     }
 
     /// Types an app message as its own prompt: never while a dialog could swallow it,
-    /// and never merged with Peter's draft (Courier stashes it, or holds the message).
+    /// and never merged with the user's draft (Courier stashes it, or holds the message).
     func type(_ text: String) {
         guard isAlive else { return }
         courier.send(text)
@@ -167,7 +180,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
 
     func flush() { courier.flush() }
 
-    /// Raw bytes to claude, past the key interception (Peter's keys go through `onKey`).
+    /// Raw bytes to claude, past the key interception (the user's keys go through `onKey`).
     func write(_ bytes: [UInt8]) { terminal.process.send(data: bytes[...]) }
     func write(_ text: String) { write(Array(text.utf8)) }
 
@@ -181,17 +194,20 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
 
     /// The visible screen as text, so the manager can see what a team shows: the last 80
     /// lines. Reads only the screen plus 80 history rows, never the whole scrollback, and
-    /// leaves Peter's selection alone.
-    func screenText() -> String {
-        guard let snap = terminal.terminalContentSnapshot(region: .history(maximumScrollbackRows: 80)) else { return "" }
+    /// leaves the user's selection alone.
+    func screenText(region: TerminalContentRegion = .history(maximumScrollbackRows: 80), limit: Int = 80) -> String {
+        guard let snap = terminal.terminalContentSnapshot(region: region) else { return "" }
         // Width 0 is the right half of a wide character: the left cell already holds its text.
         // An unwritten cell reads as NUL; a space keeps substring matches across it working.
         let rows = snap.rows.map { row in
             let cells = row.cells.filter { $0.width > 0 }.map { $0.text.isEmpty || $0.text == "\u{0}" ? " " : $0.text }
             return (text: cells.joined(), isWrapped: row.isWrapped)
         }
-        return joinScreenRows(rows, limit: 80)
+        return joinScreenRows(rows, limit: limit)
     }
+
+    /// The live screen only, no scrollback (a 15-tile grid shows ~6 rows).
+    func liveScreen() -> String { screenText(region: .history(maximumScrollbackRows: -1)) }
 
     /// Shows this session's Claude Code transcript in Finder: the whole history, past what the
     /// terminal's scrollback keeps. Revealed, not opened: transcripts reach 80 MB and .jsonl
@@ -214,7 +230,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
         return true
     }
 
-    /// Types Peter's answer into this session's own terminal, as if he typed it, and drops
+    /// Types the user's answer into this session's own terminal, as if they typed it, and drops
     /// the red at once; UserPromptSubmit would clear it too, but only after the queue drains.
     func answerQuestion(_ raw: String) {
         // The question box takes the permission box's place: a second click meant for
@@ -238,7 +254,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
         settleAfterPermission()
     }
 
-    /// AskUserQuestion: sends Peter's picks once every question has one.
+    /// AskUserQuestion: sends the user's picks once every question has one.
     func sendAsk(_ p: PendingPermission) {
         guard let a = p.answers, let input = p.input else { return }
         answer(.allow, id: p.id, input: askAnswered(input, a))
@@ -309,7 +325,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     }
 }
 
-/// Hands every byte the view would send (Peter's keys, pastes, replies) to `onKey` first:
+/// Hands every byte the view would send (the user's keys, pastes, replies) to `onKey` first:
 /// false holds it back (the courier replays it after its own message).
 final class BossTerminalView: LocalProcessTerminalView {
     var onKey: (([UInt8]) -> Bool)?

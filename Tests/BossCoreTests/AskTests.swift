@@ -19,6 +19,8 @@ import Testing
     #expect(ok.q == OpenQuestion(id: "1", question: "Ship it?", options: ["yes", "no"], task: 3))
     #expect(newQuestion(AskRequest(question: " "), id: "1", open: 0).error != nil)
     #expect(newQuestion(AskRequest(question: "q"), id: "1", open: askMaxOpen).error != nil)
+    #expect(newQuestion(AskRequest(question: "q"), id: "1", open: askMaxOpenEmail).error == nil)
+    #expect(newQuestion(AskRequest(question: "q"), id: "1", open: askMaxOpenEmail, limit: askMaxOpenEmail).error != nil)
     #expect(newQuestion(AskRequest(question: "q", task: 0), id: "1", open: 0).error != nil)
     #expect(newQuestion(AskRequest(question: String(repeating: "x", count: askMaxQuestion + 1)), id: "1", open: 0).error != nil)
     #expect(newQuestion(AskRequest(question: "q", options: (0...askMaxOptions).map(String.init)), id: "1", open: 0).error != nil)
@@ -58,13 +60,13 @@ import Testing
     #expect(askClosedInTileMessage(asks[0], team: "alpha", answer: "yes\nship it") == "[BOSS] Q1 closed: answered in alpha tile: yes ship it")
 }
 
-@Test func onlyPeterPromptsCount() {
-    #expect(isPeterPrompt("yes, go"))
-    #expect(!isPeterPrompt("[BOSS] AFK ON"))
-    #expect(!isPeterPrompt("/give-it-your-best [BOSS] AFK ON"))
-    #expect(!isPeterPrompt("<cross-session-message from=\"mgr\">hi"))
-    #expect(!isPeterPrompt("  "))
-    #expect(!isPeterPrompt(nil))
+@Test func onlySamPromptsCount() {
+    #expect(isUserPrompt("yes, go"))
+    #expect(!isUserPrompt("[BOSS] AFK ON"))
+    #expect(!isUserPrompt("/give-it-your-best [BOSS] AFK ON"))
+    #expect(!isUserPrompt("<cross-session-message from=\"mgr\">hi"))
+    #expect(!isUserPrompt("  "))
+    #expect(!isUserPrompt(nil))
 }
 
 @Test func tasksLeavingWaitingMatchByTitle() {

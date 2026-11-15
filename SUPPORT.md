@@ -10,7 +10,7 @@
 
 **Help > Export Diagnostics…** writes a zip to `~/Downloads` and shows it in Finder. It contains the app log (`boss.log`, plus one older file), `config.json`, `state.json`, Claude Boss crash reports from `~/Library/Logs/DiagnosticReports`, the version, the macOS version and recent title-bar notices.
 
-Before it is written, the session and manager tokens, your user name, your home path, email addresses and long hex strings are replaced. The token files (`statusline.curlrc`, `bin/boss`, `session-settings.json`) are never included. Nothing is uploaded: you decide whether to attach it. Look inside before sharing; task titles and folder names can still appear.
+Before it is written, the session and manager tokens, your user name, your home path, email addresses and long hex strings are replaced. The token files (`curlrc/`, `bin/boss`, `session-settings.json`) are never included. Nothing is uploaded: you decide whether to attach it. Look inside before sharing; task titles and folder names can still appear.
 
 If the app quit unexpectedly last time, the title bar says so at the next launch and points to this menu item.
 

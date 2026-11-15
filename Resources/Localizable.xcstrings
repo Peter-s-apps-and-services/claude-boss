@@ -16,6 +16,9 @@
     " · RESTARTING…" : {
       "extractionState" : "manual"
     },
+    " · RUN WAITING" : {
+      "extractionState" : "manual"
+    },
     " · newest first" : {
       "extractionState" : "manual"
     },
@@ -58,7 +61,7 @@
     "%@ · esc to return" : {
       "extractionState" : "manual"
     },
-    "%@ · the update failed; the installed app was not touched. Click for the build log; Update… (⇧⌘U) tries again." : {
+    "%@ · the update failed; the installed app was not touched. Click for the build log and RETRY." : {
       "extractionState" : "manual"
     },
     "%@ · update available: %@" : {
@@ -94,7 +97,7 @@
     "%lld servers" : {
       "extractionState" : "manual"
     },
-    "%lld skills" : {
+    "%lld skills · %lld on · %lld off" : {
       "extractionState" : "manual"
     },
     "(no changelog section for %@)" : {
@@ -134,6 +137,12 @@
       "extractionState" : "manual"
     },
     "AFK not delivered yet (busy or asking): %@. Retrying when idle" : {
+      "extractionState" : "manual"
+    },
+    "OFF" : {
+      "extractionState" : "manual"
+    },
+    "ON" : {
       "extractionState" : "manual"
     },
     "ALL" : {
@@ -188,6 +197,9 @@
       "extractionState" : "manual"
     },
     "Accent (needs you)" : {
+      "extractionState" : "manual"
+    },
+    "Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies at once)" : {
       "extractionState" : "manual"
     },
     "Starter tasks added to Tasks.md: %lld." : {
@@ -706,6 +718,9 @@
     "RESUME" : {
       "extractionState" : "manual"
     },
+    "RETRY" : {
+      "extractionState" : "manual"
+    },
     "REVIEW" : {
       "extractionState" : "manual"
     },
@@ -877,10 +892,10 @@
     "TASK" : {
       "extractionState" : "manual"
     },
-    "TASK %lld · ANSWER" : {
+    "TASK %@ · ANSWER" : {
       "extractionState" : "manual"
     },
-    "TASK %lld · REVIEW %lld" : {
+    "TASK %@ · REVIEW %lld" : {
       "extractionState" : "manual"
     },
     "TASKS %lld" : {
@@ -925,7 +940,7 @@
     "Task %lld, %@" : {
       "extractionState" : "manual"
     },
-    "Task %lld: %@" : {
+    "Task %@: %@" : {
       "extractionState" : "manual"
     },
     "Tasks.md, Rules.md and Logs/ live here (any folder; an Obsidian vault works)" : {
@@ -1177,6 +1192,9 @@
     "no sessions found" : {
       "extractionState" : "manual"
     },
+    "none yet" : {
+      "extractionState" : "manual"
+    },
     "not found anywhere in the vault" : {
       "extractionState" : "manual"
     },
@@ -1255,7 +1273,7 @@
     "switching" : {
       "extractionState" : "manual"
     },
-    "task %lld" : {
+    "task %@" : {
       "extractionState" : "manual"
     },
     "task: %@" : {

@@ -8,6 +8,8 @@ public struct SavedAnswer: Codable, Equatable, Identifiable, Sendable {
     /// Markdown.
     public var text: String
     public var task: Int?
+    /// The task's permanent ID, when linked with `--task <id>`.
+    public var taskID: String?
     /// ISO 8601, when saved or last replaced.
     public var at: String
     public init(id: String, question: String, text: String, task: Int? = nil, at: String) {
@@ -20,6 +22,7 @@ public struct AnswerRequest: Codable, Sendable {
     public var question: String?
     public var text: String?
     public var task: Int?
+    public var taskID: String?
     public var done: String?
     public init(question: String? = nil, text: String? = nil, task: Int? = nil, done: String? = nil) {
         self.question = question; self.text = text; self.task = task; self.done = done
@@ -46,7 +49,8 @@ public func saveAnswer(_ r: AnswerRequest, into answers: [SavedAnswer], id: Stri
     guard old != nil || rest.count < answerMaxSaved else {
         return (answers, nil, "\(answerMaxSaved) answers saved; retire stale ones with boss answer --done <id>")
     }
-    let a = SavedAnswer(id: old?.id ?? id, question: q, text: text, task: r.task ?? old?.task, at: at)
+    var a = SavedAnswer(id: old?.id ?? id, question: q, text: text, task: r.task ?? old?.task, at: at)
+    a.taskID = r.taskID ?? (r.task == nil ? old?.taskID : nil)
     return ([a] + rest, a.id, nil)
 }
 

@@ -113,8 +113,44 @@ public func queueAsk(queue: String, line n: Int) -> (ask: AskRequest?, error: St
     }
     let link = clean("link")
     let safeLink = link.hasPrefix("https://mail.google.com/") ? " (\(link))" : ""
-    let q = "\(clean("from")): \(clean("subject")) - \(clean("ask"))\(safeLink)"
+    // [mail n]: the manager re-pins a Later answer with `--from-queue n`; the same line gives the same text.
+    let q = "[mail \(n)] \(clean("from")): \(clean("subject")) - \(clean("ask"))\(safeLink)"
     return (AskRequest(question: q, options: mailOptions(invite: obj["kind"] as? String == "invite")), nil)
+}
+
+/// Where the app's queue count starts this check, and the lines to pin now: complete ("\n"-ended)
+/// lines after it. `pinned` is the app's own count in state.json; nil = first run on this build: start
+/// after acked.txt (lines up to it were answered under the old prompt), or at the end when acked.txt is
+/// missing or not a number, so the whole history is never pinned. Clamped to the line count, so a
+/// truncated queue resumes with its next line.
+/// `lines` is empty when there is nothing to pin: a Range, never an Optional ClosedRange, so no caller can
+/// fall back to an inverted `1...0` (the 0.14.0 launch crash).
+public func queueToPin(queue: String, pinned: Int?, acked: String?) -> (start: Int, lines: Range<Int>) {
+    let complete = queue.filter { $0 == "\n" }.count
+    let start = min(max(pinned ?? Int((acked ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? complete, 0), complete)
+    return (start, (start + 1)..<(complete + 1))   // start <= complete (clamped above)
+}
+
+/// BOSS_TEST_MAIL_DIR for a work test instance: the dir, unless it resolves into the real module under
+/// `realHome` (getpwuid's, since CFFIXED_USER_HOME fakes the app's home). nil = no pump.
+public func testMailDir(_ dir: String?, realHome: String) -> String? {
+    let resolved = { (p: String) in URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
+    guard let dir else { return nil }
+    let d = resolved(dir), real = resolved(mailWatchDir(home: realHome, edition: .work) ?? "/")
+    return d == real || d.hasPrefix(real + "/") ? nil : d
+}
+
+/// Same email pin: same tagged text, or an old untagged pin (made before the tag) with the same text.
+/// Two queue lines with identical text are still two pins.
+public func sameMailPin(_ open: String, _ new: String) -> Bool {
+    open == new || (mailPinKey(open) == open && open == mailPinKey(new))
+}
+
+/// An email pin's text without its "[mail n] " tag.
+public func mailPinKey(_ q: String) -> String {
+    guard q.hasPrefix("[mail "), let r = q.range(of: "] "),
+          Int(q[q.index(q.startIndex, offsetBy: 6)..<r.lowerBound]) != nil else { return q }
+    return String(q[r.upperBound...])
 }
 
 /// Answer sets for an email pin; mgr acts on the label (see Prompts.emailWatchSection). No kind = normal email.

@@ -124,7 +124,7 @@ public func evaluatePreflight(version: String?, auth authOutput: String?, policy
     p.claudeFound = true
     let vs = v.map(String.init).joined(separator: ".")
     let old = v.lexicographicallyPrecedes(minClaudeVersion)
-    // Blocks: an older claude has no cross-session SendMessage, so teams can't reach the manager (Yoav, 2.1.220).
+    // Blocks: an older claude has no cross-session SendMessage, so teams can't reach the manager (Dana, 2.1.220).
     p.checks.append(.init(title: "Claude Code", level: old ? .fail : .ok,
                           detail: old ? "\(vs) is older than \(minClaudeVersion.map(String.init).joined(separator: ".")), so teams can't message the manager: run `claude update` in a terminal, then RECHECK"
                                       : vs))

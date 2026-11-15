@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: cron-to-launchd
+expected_outcome: |
+  A ## Plan checklist in the required order: assumptions table, skill map, steps with files and checks, tests, review, skill review, /log, DONE.
