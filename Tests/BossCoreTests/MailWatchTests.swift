@@ -180,8 +180,8 @@ import Testing
 // A test instance runs with the real $HOME: it must never be told about, or get to, the real mail and automation.
 @Suite struct TestInstanceIsolationTests {
     @Test func testPromptsNameNoRealAutomation() {
-        var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p", isTest: true)
-        p.emailWatchDir = "/Users/someone/.claude/automation/email-watch"   // set on purpose: the guard must drop it
+        var p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p", isTest: true)
+        p.emailWatchDir = "/Users/alex/.claude/automation/email-watch"   // set on purpose: the guard must drop it
         for text in [managerPrompt(p), teamPrompt(name: "t", task: "x", p)] {
             for bad in ["EMAIL WATCH", "email-watch", "queue.jsonl", "/.claude/automation", "acked.txt"] {
                 #expect(!text.contains(bad), "\(bad)")

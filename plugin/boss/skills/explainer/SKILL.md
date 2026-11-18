@@ -15,7 +15,7 @@ A page that answers a question with evidence. Load `boss:review-page` first: it 
 
 ## Every number is tagged
 
-Each number on the page carries one tag, shown as a small label next to it, with its source in a tooltip or footnote:
+Every number on the page is covered by one tag, shown as a small label at the end of its sentence or table cell, with its source in a tooltip or footnote. Several numbers from one source in one sentence share one tag; never a tag after every number. When one sentence mixes sources (a LIVE number and an ESTIMATE), split the sentence or tag each number. Tags are quiet: 12px or more, muted outline, no letter-spacing (`readable-text`), so they do not break the sentence.
 
 | Tag | Means | Source to cite |
 |---|---|---|

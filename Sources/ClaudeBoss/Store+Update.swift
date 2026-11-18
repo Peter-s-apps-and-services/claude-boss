@@ -3,11 +3,11 @@ import Foundation
 import Observation
 import BossCore
 
-/// UPDATE: pull + build in the background while the app stays usable, then RELAUNCH when the user confirms.
+/// UPDATE: pull + build in the background while the app stays usable, then RELAUNCH when Alex confirms.
 /// Origin newer (clean, fast-forwardable tree) -> git merge --ff-only + `install.sh --stage` into a staging
 /// folder (the installed app is not touched); the top bar then offers RELAUNCH TO vX, which runs
 /// `install.sh --staged` (copy only) and relaunches. The 30-min origin check only shows the dot; nothing
-/// is pulled or built until the user clicks UPDATE (PRIVACY.md).
+/// is pulled or built until Alex clicks UPDATE (PRIVACY.md).
 /// Never prompts for credentials, never stashes / resets / rebases.
 @MainActor @Observable
 final class Updater {

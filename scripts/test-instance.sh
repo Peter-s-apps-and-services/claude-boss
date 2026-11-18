@@ -2,24 +2,27 @@
 # Starts an isolated test instance of a bundled build: copies the bundle into <scratch>/test.app under
 # its own bundle id (UserDefaults and quits then never reach the real app), then launches it with a
 # scratch home and vault and a haiku manager.
-# Usage: scripts/test-instance.sh [--seed | --seed-skills] <scratch dir> [app bundle]
+# Usage: scripts/test-instance.sh [--no-pretrust] [--seed | --seed-skills] <scratch dir> [app bundle]
 #        scripts/test-instance.sh --stop <scratch dir>
 # --seed also writes a synthetic vault (Tasks.md, Rules.md, one log) and config.json (skips SETUP).
 # --seed-skills also seeds the test account ~/.claude-boss-test (shared: one instance at a time, lock file there) with
 # synthetic skills bt-<tag>-* in every SKILLS-sheet state, a disabled plugin and skillOverrides (also anthropic-skills:pptx off), plus hiddenSkills in config.json.
+# --no-pretrust skips pre-trusting <scratch dir>, so tiles meet Claude Code's folder-trust dialog.
 # --stop quits that instance, restores settings.json and installed_plugins.json there, removes the bt-<tag>-* skills, then deletes the scratch dir: only a dir this script created (marker file).
 # It runs in the background (BOSS_BACKGROUND=1): it never takes focus. Drive it with scripts/test-drive.swift and
 # /api/peek + /api/action type, never System Events (see README, Developing). Prints the app's PID; stop it with --stop.
 # The manager is mgr-test-<BOSS_TEST_ID> (default: a checksum of the scratch path; ids keep [a-z0-9-], 24 chars),
 # tiles are test-<tag>-<team> (tag: 4 chars from the id; team names then fit in 14 chars) and the preview port
-# is the first free one from 47557 + a hash of the id, so parallel instances share none of them.
+# is the first free one from 47559 + a hash of the id, so parallel instances share none of them.
 # Names and preview URL go to stderr; stdout stays the PID.
 set -eu
 MARK=.boss-test-scratch
-usage() { echo "usage: $0 [--seed | --seed-skills] <scratch dir> [app bundle] | --stop <scratch dir>" >&2; exit 64; }
-SEED=; SKILLS=; STOP=
+usage() { echo "usage: $0 [--no-pretrust] [--seed | --seed-skills] <scratch dir> [app bundle] | --stop <scratch dir>" >&2; exit 64; }
+SEED=; SKILLS=; STOP=; NOPRE=
 TA=$HOME/.claude-boss-test
+[ "${1:-}" = --no-pretrust ] && { NOPRE=1; shift; }
 case ${1:-} in --seed) SEED=1; shift ;; --seed-skills) SEED=1 SKILLS=1; shift ;; --stop) STOP=1; shift ;; esac
+[ "${1:-}" = --no-pretrust ] && { NOPRE=1; shift; }   # also after --seed
 [ $# -ge 1 ] && [ -n "$1" ] || usage
 
 if [ -n "$STOP" ]; then
@@ -79,7 +82,7 @@ def free(n):
     with socket.socket() as s:
         try: s.bind(("127.0.0.1", n)); return True
         except OSError: return False
-print(tag, next(p for p in (47557 + (c + i) % 400 for i in range(400)) if free(p)))' "$ID")
+print(tag, next(p for p in (47559 + (c + i) % 400 for i in range(400)) if free(p)))' "$ID")
 TAG=$1 PORT=$2
 # The Home edition's test instance has its own names and support dir (Edition.swift).
 if [ "$(plutil -extract BossEdition raw "$SRC/Contents/Info.plist" 2>/dev/null || true)" = home ]; then
@@ -159,7 +162,7 @@ mkdir -p "$S/home" "$S/vault/AI/Claude Boss"
 # Pre-trust the scratch folder in the test account (sessions run with CLAUDE_CONFIG_DIR=~/.claude-boss-test),
 # so the manager and teams under it skip Claude Code's folder-trust prompt. No account file yet: log in there first.
 # A test session still running from another instance may rewrite the file at the same moment (prompt comes back).
-python3 -I - "$S" "$HOME/.claude-boss-test/.claude.json" <<'PY' || echo "warning: could not pre-trust $S" >&2
+[ -n "$NOPRE" ] || python3 -I - "$S" "$HOME/.claude-boss-test/.claude.json" <<'PY' || echo "warning: could not pre-trust $S" >&2
 import json, os, shutil, sys
 s, f = sys.argv[1], sys.argv[2]
 if os.path.exists(f):

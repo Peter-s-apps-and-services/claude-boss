@@ -6,7 +6,7 @@ import Testing
 private let file = """
 # Tasks
 - [/] Build it | t1 | /d - committed locally, not pushed ^taaaa
-- [?] Ask | t2 | /d | waiting: Sam - A or B ^tbbbb
+- [?] Ask | t2 | /d | waiting: Alex - A or B ^tbbbb
   - [ ] Indented | t3 ^tcccc
 - [x] Done | t4 | /d ^tdddd - DONE: shipped
 notes
@@ -38,15 +38,15 @@ private func edit(_ ref: String?, _ f: (inout TaskEdit) -> Void) throws -> (text
     #expect(try edit("tbbbb") { $0.status = "running" }.line == "- [/] Ask | t2 | /d ^tbbbb")   // leaving [?] clears it
     #expect(try edit("tbbbb") { $0.status = "x"; $0.waiting = "Sam - fix" }.line == "- [x] Ask | t2 | /d | waiting: Sam - fix ^tbbbb")
     #expect(try edit("tbbbb") { $0.waiting = "Lee - review" }.line == "- [?] Ask | t2 | /d | waiting: Lee - review ^tbbbb")
-    #expect(try edit("tbbbb") { $0.note = "n" }.line == "- [?] Ask | t2 | /d - n | waiting: Sam - A or B ^tbbbb")
+    #expect(try edit("tbbbb") { $0.note = "n" }.line == "- [?] Ask | t2 | /d - n | waiting: Alex - A or B ^tbbbb")
     #expect(throws: TaskEditError.self) { try edit("taaaa") { $0.status = "waiting" } }
-    #expect(try edit("taaaa") { $0.status = "?"; $0.waiting = "Sam - go?" }.line.hasPrefix("- [?] Build it"))
+    #expect(try edit("taaaa") { $0.status = "?"; $0.waiting = "Alex - go?" }.line.hasPrefix("- [?] Build it"))
     #expect(throws: TaskEditError.self) { try edit("tbbbb") { $0.waiting = "" } }
 }
 
 @Test func taskEditRefusesBadValues() {
     for bad: (inout TaskEdit) -> Void in [
-        { $0.title = "A | B" }, { $0.note = "x|y" }, { $0.waiting = "Sam - a | b" }, { $0.title = "two\nlines" },
+        { $0.title = "A | B" }, { $0.note = "x|y" }, { $0.waiting = "Alex - a | b" }, { $0.title = "two\nlines" },
         { $0.addNote = "see ^tzzzz" }, { $0.title = " " }, { $0.dir = "relative" }, { $0.dir = "/a - b" },
         { $0.team = "a b" }, { $0.status = "maybe" }, { _ in },
     ] {

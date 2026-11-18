@@ -65,7 +65,7 @@ extension Store {
 
     /// Called every 2s. Wakes a quiet manager with a one-line AFK ON (the truth is `boss state`),
     /// so a manager idling on a pinned question settles it. OFF is only recorded, never typed:
-    /// pinned questions are still there when the user is back. AfkDelivery still guarantees one
+    /// pinned questions are still there when Alex is back. AfkDelivery still guarantees one
     /// pending state, so toggling back before delivery sends nothing.
     func checkAfk() {
         let now = Date()
@@ -79,14 +79,14 @@ extension Store {
         // An undelivered OFF is never typed anyway: no notice for it.
         let late = afkDelivery.overdue(now: now).filter { afkDelivery.pending[$0]?.on == true }
         if !late.isEmpty {
-            // Error level so it is still there when the user is back.
+            // Error level so it is still there when Alex is back.
             notices.post(String(localized: "AFK not delivered yet (busy or asking): \(late.joined(separator: ", ")). Retrying when idle"),
                          level: .error, now: now)
         }
         notices.expire(now: now)
     }
 
-    /// REMOTE: Remote Control for the manager only, so the user can run the day from their phone.
+    /// REMOTE: Remote Control for the manager only, so Alex can run the day from his phone.
     /// Applied by relaunching the manager on its own session id with or without
     /// --remote-control: typing /remote-control can turn it on, but turning it off means
     /// driving an interactive panel. A relaunch also makes the button the truth: every
@@ -138,6 +138,7 @@ extension Store {
         if retry { remote = false; persist() }
         let text = managerStartFailureNotice(reason: dead.exitReason, remoteTurnedOff: retry)
         Log.error(text)
+        Log.error(Diagnostics.event("manager-start-failed", ["team": dead.spec.name, "result": retry ? "remote-off-retry" : "gave-up"]))
         notices.post(text, level: .error, now: Date())
         if retry { relaunchManager(after: dead) }
     }
@@ -260,14 +261,14 @@ extension Store {
         guard restartPending, let sent = finishSentAt else { return }
         let age = Date().timeIntervalSince(sent)
         guard age > 30 else { return }
-        // Red sessions wait on the user and will not finish by themselves: not "busy".
+        // Red sessions wait on Alex and will not finish by themselves: not "busy".
         let busy = ([manager] + teams).contains { s in
             guard let s, s.isAlive else { return false }
             return s.state == .working || s.state == .starting
         }
         // Wait for the manager's DAY CLOSED (it comes only after every team said LOGGED):
         // "nobody busy" alone can be a gap between a Stop and the queued FINISH prompt.
-        // A dead manager can never say DAY CLOSED: do not make the user wait 15 minutes for it.
+        // A dead manager can never say DAY CLOSED: do not make Alex wait 15 minutes for it.
         let closed = dayClosedShown || manager?.isAlive != true
         // Q31: a team that timed out never says LOGGED, so the manager may wait on it forever.
         let stuck = finishProgress.map { f in
@@ -333,18 +334,24 @@ extension Store {
         guard files.config.autoRecover, !restartPending, !dayClosed, finishSentAt == nil, manager?.isAlive == true else { recover.pause(); return }
         let open = tasks.items.filter { $0.status == .running }
         let tiles = teams.map { s in
-            // A message held longer than the answer window is not the user drafting (their submit would
+            // A message held longer than the answer window is not Alex drafting (his submit would
             // reset the ladder): a hung screen the courier cannot read. It must not block recovery.
             let held = s.courier.isBusy && !(s.heldSince.map { Date().timeIntervalSince($0) >= recover.answerWithin } ?? false)
+            let base = s.question == nil && s.pending.isEmpty && !s.dialogOpen
+                && !held && s.subagents.isEmpty && open.contains { sameTask(s.spec.task, $0.title) }
             return (name: s.spec.name, task: s.spec.task,
              // sawHook: a resumed tile is "idle" before claude has even booted (startup screens).
-             eligible: s.sawHook && s.question == nil && s.pending.isEmpty && !s.dialogOpen
-                && !held && s.subagents.isEmpty && open.contains { sameTask(s.spec.task, $0.title) }
+             // A note this launch wrote about a job that died with the restart proves it booted; it
+             // starts no turn and fires no hook, so without this the tile is never eligible.
+             eligible: base && (s.sawHook || (s.state == .idle && orphanedJob(s)))
                 && (s.state == .idle || (s.state == .working && hungMidTurn(s))))
         }
         for (name, action) in recover.update(tiles, now: Date()) {
             guard let s = teams.first(where: { $0.spec.name == name && $0.isAlive }) else { continue }
+            if action != .restart { Log.info(Diagnostics.event("recover", ["team": name, "action": "\(action)"])) }
             switch action {
+            case .nudge where s.state == .idle && orphanedJob(s):
+                s.type("\(nudgePrefix) your background job or agent was stopped by the session restart, so nothing is running for you. Re-run it, or continue your plan from your log. If you are done, report DONE to mgr.")
             case .nudge:
                 s.type("\(nudgePrefix) you have been \(s.state == .working ? "silent mid-turn" : "idle") 10+ min while your task is still open. Continue your plan from your log. If you are waiting on mgr, a background job or a subagent, reply in one line saying so and stay idle. If you are done, report DONE to mgr.")
             case .tellManager:
@@ -357,8 +364,10 @@ extension Store {
                    let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
                    Date().timeIntervalSince(m) < 60 {
                     _ = typeToManager("\(autoRecoverPrefix(name))sent no hooks after a nudge but its transcript is still being written; not restarted. Peek: \(peek). Check it.")
+                    Log.info(Diagnostics.event("recover", ["team": name, "action": "restart-skipped"]))
                     continue
                 }
+                Log.info(Diagnostics.event("recover", ["team": name, "action": "restart"]))
                 restartStuck(s)
                 _ = typeToManager("\(autoRecoverPrefix(name))did not answer a nudge (peek: \(peek)); restarted it from its log.")
             }
@@ -370,10 +379,24 @@ extension Store {
     /// (or no conversation line in its tail): never hung.
     private func hungMidTurn(_ s: Session) -> Bool {
         let now = Date(), after = recover.answerWithin
-        guard now.timeIntervalSince(s.lastHookAt) >= after,
-              let f = transcriptFile(claudeHome: files.claudeHome, cwd: s.spec.dir, sessionID: s.spec.sessionID),
-              let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return false }
-        if s.toolScan?.mtime != m {   // parse once per write, not every tick
+        guard now.timeIntervalSince(s.lastHookAt) >= after, let scan = transcriptScan(s), let act = scan.activity else { return false }
+        // Conversation since the last hook (hooks not reaching the app): alive, and an answer to a nudge.
+        if act > s.lastHookAt { s.lastHookAt = act; recover.hook(s.spec.name, prompt: nil); return false }
+        return isHungMidTurn(hookAge: now.timeIntervalSince(s.lastHookAt), transcriptAge: now.timeIntervalSince(act),
+                             toolOpen: scan.open, after: after)
+    }
+
+    /// The transcript ends on Claude Code's note, written by this launch, that a background job died with the restart.
+    private func orphanedJob(_ s: Session) -> Bool {
+        guard let scan = transcriptScan(s), scan.orphaned, let at = scan.activity else { return false }
+        return at >= s.startedAt
+    }
+
+    /// The tile's transcript tail, parsed once per write (not every tick); nil without a transcript.
+    private func transcriptScan(_ s: Session) -> (mtime: Date, open: Bool, activity: Date?, orphaned: Bool)? {
+        guard let f = transcriptFile(claudeHome: files.claudeHome, cwd: s.spec.dir, sessionID: s.spec.sessionID),
+              let m = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+        if s.toolScan?.mtime != m {
             var tail = Data()
             if let h = try? FileHandle(forReadingFrom: f) {
                 defer { try? h.close() }
@@ -382,13 +405,9 @@ extension Store {
                 tail = (try? h.readToEnd()) ?? Data()
             }
             let scan = scanTranscriptTail(String(decoding: tail, as: UTF8.self))
-            s.toolScan = (m, scan.toolOpen, scan.lastActivity)
+            s.toolScan = (m, scan.toolOpen, scan.lastActivity, scan.orphaned)
         }
-        guard let scan = s.toolScan, let act = scan.activity else { return false }
-        // Conversation since the last hook (hooks not reaching the app): alive, and an answer to a nudge.
-        if act > s.lastHookAt { s.lastHookAt = act; recover.hook(s.spec.name, prompt: nil); return false }
-        return isHungMidTurn(hookAge: now.timeIntervalSince(s.lastHookAt), transcriptAge: now.timeIntervalSince(act),
-                             toolOpen: scan.open, after: after)
+        return s.toolScan
     }
 
     /// What the tile shows: a known failure, else its last non-empty lines.

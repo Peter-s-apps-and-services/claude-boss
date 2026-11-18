@@ -23,7 +23,7 @@ public func promptBox(rows: [String]) -> PromptBox {
     return text.contains { !$0.isWhitespace } ? .draft : .empty
 }
 
-/// Bytes the terminal view sends on its own (focus, mouse, replies to queries), not keys the user hit.
+/// Bytes the terminal view sends on its own (focus, mouse, replies to queries), not keys Alex hit.
 public func isTyping(_ b: [UInt8]) -> Bool {
     guard b.count > 2, b[0] == 0x1b else { return !b.isEmpty }
     if b[1] == UInt8(ascii: "]") || b[1] == UInt8(ascii: "P") { return false }   // OSC / DCS replies
@@ -39,10 +39,10 @@ public func isTyping(_ b: [UInt8]) -> Bool {
 /// Ctrl+S, legacy or kitty-encoded: Claude Code's chat:stash.
 func isStashKey(_ b: [UInt8]) -> Bool { b == [0x13] || b == Array("\u{1b}[115;5u".utf8) }
 
-/// Delivers app messages ([BOSS] lines) into a claude terminal without touching the user's draft.
+/// Delivers app messages ([BOSS] lines) into a claude terminal without touching Alex's draft.
 /// Box empty: type + Enter. Draft in the box: Claude Code's own Ctrl+S stash (keeps text, cursor,
-/// mode and pastes), type + Enter, and Claude Code puts the draft back on submit. Keys the user hits
-/// meanwhile are held and replayed after. Cannot see the box with a draft, or the user has a stash
+/// mode and pastes), type + Enter, and Claude Code puts the draft back on submit. Keys Alex hits
+/// meanwhile are held and replayed after. Cannot see the box with a draft, or Alex has a stash
 /// of his own (Ctrl+S would overwrite it): hold until that clears; `heldSince` drives the badge.
 @MainActor
 public final class Courier {
@@ -50,21 +50,21 @@ public final class Courier {
 
     public private(set) var outbox: [String] = []
     public private(set) var delivering = false
-    /// When the oldest message started waiting on the user's draft (fallback only).
+    /// When the oldest message started waiting on Alex's draft (fallback only).
     public private(set) var heldSince: Date?
     /// Why the outbox is held (no message text); nil when not held. Shown under the badge.
     public private(set) var holdReason: String?
     var heldKeys: [UInt8] = []
     var lastKey = Date.distantPast
-    /// The user typed since their last submit, so a box we cannot see may hold their text.
+    /// Alex typed since his last submit, so a box we cannot see may hold his text.
     var dirty = false
-    /// The user pressed Ctrl+S since their last submit: their own stash may exist.
+    /// Alex pressed Ctrl+S since his last submit: his own stash may exist.
     // ponytail: a second Ctrl+S (pop) still counts as stashed; the submit clears it.
     var userStash = false
     /// A Ctrl+S of ours did not clear the box. Never press it again before a submit:
     /// if it stashed after all (slow redraw), a second one would overwrite that stash.
     var stashFailed = false
-    /// Our note is typed and not yet finished: a submit now is ours, not the user's.
+    /// Our note is typed and not yet finished: a submit now is ours, not Alex's.
     var typing = false
     /// Notes we submitted whose UserPromptSubmit has not come yet (a busy claude queues them).
     // ponytail: grows only if a hook never comes; reset() clears it with the process.
@@ -107,7 +107,7 @@ public final class Courier {
         onChange()
     }
 
-    /// The user's keys. False: held for now (a delivery is in flight), replayed after it.
+    /// Alex's keys. False: held for now (a delivery is in flight), replayed after it.
     public func key(_ b: [UInt8]) -> Bool {
         guard isTyping(b) else { return true }
         if delivering { heldKeys += b; return false }
@@ -123,7 +123,7 @@ public final class Courier {
 
     /// UserPromptSubmit: the box was submitted (and Claude Code popped any stash).
     /// A note queued to a busy claude reports its submit later, after `delivering`: matched by
-    /// text so it never clears the user's stash flag. Queued prompts may arrive joined into one.
+    /// text so it never clears Alex's stash flag. Queued prompts may arrive joined into one.
     public func promptSubmitted(_ prompt: String? = nil) {
         if let p = prompt {
             var rest = p
@@ -133,12 +133,12 @@ public final class Courier {
             }
             if rest.allSatisfy(\.isWhitespace), rest.count < p.count { return }   // only our notes
         }
-        guard !typing else { return }   // our own note (a held retry types nothing: the user's)
+        guard !typing else { return }   // our own note (a held retry types nothing: Alex's)
         dirty = false; stashFailed = false
         flush()
     }
 
-    /// The badge's DELIVER NOW: the user vouches the box they cannot see us see is empty. A box read
+    /// The badge's DELIVER NOW: Alex vouches the box he cannot see us see is empty. A box read
     /// as a draft still never gets typed into without a stash that cleared it.
     public func deliverNow() {
         log("courier: deliver now (\(outbox.count) queued)")
@@ -149,11 +149,11 @@ public final class Courier {
     public func flush() {
         guard !delivering, !outbox.isEmpty else { return }
         guard ready() else {
-            // A dialog or permission, not the user's draft: no badge for it.
+            // A dialog or permission, not Alex's draft: no badge for it.
             if heldSince != nil { hold(nil, "not ready (dialog or permission)"); heldSince = nil; onChange() }
             return
         }
-        delivering = true   // from here the user's keys are held, so the screen cannot change under us
+        delivering = true   // from here Alex's keys are held, so the screen cannot change under us
         Task { await deliver() }
     }
 
@@ -214,7 +214,7 @@ public final class Courier {
         heldSince = held ? (heldSince ?? Date()) : nil
         typing = false
         if !heldKeys.isEmpty { lastKey = Date(); dirty = true }
-        // Replay the user's keys; an Enter goes apart from the text before it, as above.
+        // Replay Alex's keys; an Enter goes apart from the text before it, as above.
         while let i = heldKeys.firstIndex(of: 0x0d) {
             if i > 0 { write(Array(heldKeys[..<i])); await pause(0.4) }
             if screen() == .draft { userStash = false }   // his submit pops his stash, as in key()

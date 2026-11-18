@@ -242,10 +242,10 @@ public func isOneShot(_ line: String) -> Bool {
     oneShotPrefixes.contains { line.hasPrefix($0) } || (line.hasPrefix("[BOSS] Q") && line.contains(" closed: "))
 }
 
-/// Unsticks a team that sits idle while its task is still open and nothing waits on the user.
+/// Unsticks a team that sits idle while its task is still open and nothing waits on Alex.
 /// Ladder per team: idle `idleAfter` -> one nudge. No hook within `answerWithin` -> restart
 /// (once per team and task per run). Answered but idle `idleAfter` again -> tell mgr once.
-/// A prompt that is not our nudge (mgr, the user) starts the ladder over.
+/// A prompt that is not our nudge (mgr, Alex) starts the ladder over.
 public struct AutoRecover {
     struct Track { var idleSince: Date?; var nudgedAt: Date?; var answered = false; var told = false }
     var track: [String: Track] = [:]
@@ -309,21 +309,30 @@ public func isHungMidTurn(hookAge: TimeInterval, transcriptAge: TimeInterval, to
 /// A transcript tail (JSONL): is a tool_use still without its tool_result, and when was the
 /// last conversation line (user, assistant, progress) written. Bookkeeping lines (queue-operation,
 /// api-request, cost-state...) do not count: a queued nudge or an API retry is not an answer.
-/// Lines that do not parse (the cut first line) are skipped.
+/// Lines that do not parse (the cut first line) are skipped. `orphaned`: the last conversation
+/// line is Claude Code's note that a background agent or shell "didn't finish before the previous
+/// session ended" (written on resume; it starts no turn and fires no hook).
 // ponytail: a tool_use older than the tail reads as closed; the hang limit then is the short one.
-public func scanTranscriptTail(_ tail: String) -> (toolOpen: Bool, lastActivity: Date?) {
+public func scanTranscriptTail(_ tail: String) -> (toolOpen: Bool, lastActivity: Date?, orphaned: Bool) {
     var open = Set<String>()
     var last: Date?
+    var orphaned = false
     let iso = ISO8601DateFormatter()
     iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     for line in tail.split(separator: "\n") {
         guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
               ["user", "assistant", "progress"].contains(o["type"] as? String ?? "") else { continue }
         if let t = (o["timestamp"] as? String).flatMap(iso.date(from:)) { last = max(last ?? t, t) }
-        for c in (o["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? [] {
+        let content = (o["message"] as? [String: Any])?["content"]
+        // Only CC's own notification, not a prompt (a nudge, mgr) that quotes the phrase.
+        orphaned = (content as? String).map { $0.hasPrefix("<task-notification>") && $0.contains(orphanedJobPhrase) } ?? false
+        for c in content as? [[String: Any]] ?? [] {
             if c["type"] as? String == "tool_use", let id = c["id"] as? String { open.insert(id) }
             if c["type"] as? String == "tool_result", let id = c["tool_use_id"] as? String { open.remove(id) }
         }
     }
-    return (!open.isEmpty, last)
+    return (!open.isEmpty, last, orphaned)
 }
+
+/// Claude Code's task-notification summary for a background job that died with its session.
+public let orphanedJobPhrase = "didn't finish before the previous session ended"

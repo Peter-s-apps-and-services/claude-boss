@@ -8,7 +8,7 @@ private let t0 = Date(timeIntervalSince1970: 0)
     var d = AfkDelivery()
     d.fresh("mgr", afk: false, now: t0); d.fresh("a", afk: false, now: t0)
     d.set(true, sessions: ["mgr", "a"], now: t0)
-    d.set(false, sessions: ["mgr", "a"], now: t0 + 1)   // Sam toggled ON then OFF while busy
+    d.set(false, sessions: ["mgr", "a"], now: t0 + 1)   // Alex toggled ON then OFF while busy
     #expect(d.step(now: t0 + 2, isQuiet: { _ in true }).isEmpty)
     #expect(d.pending.isEmpty)
 }

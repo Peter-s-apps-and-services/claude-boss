@@ -55,6 +55,8 @@ extension Store {
         case ("POST", "/api/starter/install"): starterInstall(req.body, reply)
         case ("POST", "/api/starter/tasks"): starterTasksRoute(req.body, reply)
         case ("POST", "/api/task"): taskRoute(req.body, reply)
+        case ("GET", "/api/review"): reply.send(200, encode(reviewList(reviewLogs(), user: files.paths.user, home: realHome)))
+        case ("POST", "/api/review/skip"): reviewSkipRoute(req.body, reply)
         default: reply.send(404, errorBody("no route \(req.method) \(req.path)"))
         }
     }
@@ -68,6 +70,7 @@ extension Store {
             reply.send(200); return   // not one of ours: empty 200 means "no opinion"
         }
         expireApproveAll()
+        if !s.sawHook { Log.info(Diagnostics.event("ready", ["team": s.spec.name, "ms": String(Int(Date().timeIntervalSince(s.startedAt) * 1000))])) }
         s.sawHook = true
         s.lastHookAt = Date()
         guard p.hook_event_name == "PermissionRequest" else {
@@ -81,7 +84,7 @@ extension Store {
         }
         let held = PendingPermission(tool: p.tool_name ?? "Tool", input: p.tool_input,
                                      suggestions: p.permission_suggestions, reply: reply)
-        // Claude Code gave up waiting (or the user answered in the terminal): drop the box.
+        // Claude Code gave up waiting (or Alex answered in the terminal): drop the box.
         reply.onGone = { [weak s] in
             s?.dialogOpen = true   // its own prompt may now be on screen
             s?.forget(held.id)
@@ -129,7 +132,7 @@ extension Store {
         // already cleared the question, so the compare alone would leave it in state.json.
         if s.question != asked || p.hook_event_name == "UserPromptSubmit" { persist() }
         // idle_prompt = sitting at an empty prompt: no dialog, not working. This also
-        // unsticks a session where the user pressed Esc or denied in the terminal.
+        // unsticks a session where Alex pressed Esc or denied in the terminal.
         if p.hook_event_name == "Notification", p.notification_type == "idle_prompt" {
             s.dialogOpen = false
             if s.pending.isEmpty { next = .idle }
@@ -234,7 +237,7 @@ extension Store {
         guard !teams.contains(where: { $0.spec.name == r.name && $0.isAlive }) else {
             return .failure("team '\(r.name)' already exists")
         }
-        // Exited tiles still occupy a slot (the user should see a crash) unless reused by name.
+        // Exited tiles still occupy a slot (Alex should see a crash) unless reused by name.
         let reusing = teams.contains { $0.spec.name == r.name && !$0.isAlive }
         guard reusing || teams.count < maxTeams else {
             return .failure("matrix full (\(maxTeams)/\(maxTeams)); `boss stop` a finished or exited team first")
@@ -382,9 +385,73 @@ extension Store {
                 line = r.line
                 return r.text == text ? nil : r.text
             }
-            reply.send(200, encode(["line": line]))
+            reply.send(200, taskReply(line))
         } catch let error as TaskEditError { reply.send(400, errorBody(error.description)) }
         catch { reply.send(500, errorBody("could not write Tasks.md: \(error.localizedDescription)")) }
+    }
+
+    private struct TaskReply: Codable { let line: String; var log: String?; var review: [String]?; var hint: String? }
+
+    /// A task set done whose team log still has unticked review lines lists them, so mgr ticks
+    /// the ones Alex no longer needs in the same step (they stay in REVIEW otherwise).
+    private func taskReply(_ line: String) -> Data {
+        var r = TaskReply(line: line)
+        let p = files.paths
+        if let t = parseTasks(line).items.first, t.status == .done,
+           let path = taskLogPath(team: t.team, p), let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            let open = lingeringReviewLines(text, user: p.user, home: realHome)
+            if !open.isEmpty {
+                r.log = path; r.review = open
+                r.hint = "these stay in \(p.user)'s REVIEW: tick [x] in the log every line \(p.user) no longer needs to open"
+            }
+        }
+        return encode(r)
+    }
+
+    // MARK: boss review
+
+    /// Every task team's log once, read fresh. Listed under its first task that is not cancelled
+    /// (else its first): a done task's chip counts every unticked line, a cancelled one only "(needs ...)".
+    func reviewLogs() -> [ReviewLog] {
+        let p = files.paths
+        var byLog: [String: [TaskItem]] = [:], order: [String] = []
+        for t in tasks.items {
+            guard t.key != nil, let path = taskLogPath(team: t.team, p) else { continue }
+            if byLog[path] == nil { order.append(path) }
+            byLog[path, default: []].append(t)
+        }
+        return order.compactMap { path in
+            let ts = byLog[path]!
+            let t = ts.first { $0.status != .cancelled } ?? ts[0]
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+            return ReviewLog(taskID: t.key!, title: t.title, team: t.team!, cancelled: t.status == .cancelled, path: path,
+                             items: parseReview(text, user: p.user, home: realHome), otherIDs: ts.compactMap(\.key).filter { $0 != t.key })
+        }
+    }
+
+    struct ReviewSkipRequest: Codable { let refs: [String]; let skip: Bool }
+
+    /// `boss review skip|unskip <id|path>...`: every ref must resolve before anything is written;
+    /// then one in-place write per log, all of that log's lines or none (a line that drifted refuses its log).
+    private func reviewSkipRoute(_ body: Data, _ reply: Reply) {
+        guard let r = try? JSONDecoder().decode(ReviewSkipRequest.self, from: body), !r.refs.isEmpty else {
+            reply.send(400, errorBody("bad review request")); return
+        }
+        let logs = reviewLogs()
+        let groups: [String: [ReviewItem]]
+        do { groups = try resolveReviewRefs(r.refs, in: logs, skip: r.skip, home: realHome) }
+        catch { reply.send(400, errorBody("\(error)")); return }
+        var done: [String] = [], failed: [String] = []
+        for (path, items) in groups.sorted(by: { $0.key < $1.key }) {
+            let ids = items.map { i in reviewItemID(taskID: logs.first { $0.path == path }!.taskID, i) }
+            do {
+                if try rewriteInPlace(path, { markSkipped($0, items, skip: r.skip) }) { done += ids }
+                else { failed += ids.map { "\($0): log changed, run boss review list again" } }
+            } catch { failed += ids.map { "\($0): \(error.localizedDescription)" } }
+        }
+        scanReviews()
+        catalog.reloadOpenReview(changed: Set(groups.keys))
+        reply.send(failed.isEmpty ? 200 : 409, encode([r.skip ? "skipped" : "unskipped": done, "failed": failed]))
     }
 
     // MARK: Starter kit (the manager walks the user through these; see starter/guides/README.md)

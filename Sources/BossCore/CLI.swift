@@ -18,8 +18,10 @@ public enum BossCLI {
                            (pins it in the user's Q&A tab; the reply comes as [BOSS] ANSWER Q<id>.
                             An option can carry a one or two sentence explanation shown under it:
                             --options "Ship now::tests pass, release today|Wait::hold until QA signs off")
+      boss ask --question "<q>" --followup <id> --note '<your answer to their question>' [other ask flags]
+                           (the user answered Q<id> with a question: re-pin it; the sheet shows "You asked" + "Answer" above it)
       boss ask --done <id> (clears a question that no longer needs an answer)
-      boss ask --list      (JSON: the open pinned questions: id, question, options, task, taskID, team)
+      boss ask --list      (JSON: the open pinned questions: id, question, options, task, taskID, team; follow-ups also followup, asked, note)
       boss ask --from-queue <n>
                            (email watch: the app pins line n of queue.jsonl; never copy email text into a command)
       boss ask --later <n>  (email watch: pin line n again after a Later answer)
@@ -38,10 +40,18 @@ public enum BossCLI {
                             a value with "|", a line break or a ^t.... token is refused. Prints the new line)
       boss task add --title "<t>" [same flags] [--top]
                            (adds a line after the last task, or first with --top; prints it with its new ^id)
+      boss review list     (JSON: the items in the user's REVIEW (id, task, title, team, path, note) plus skipped ones)
+      boss review skip <id|path>... / boss review unskip <id|path>...
+                           (skip: the log line becomes "- [-]" and leaves REVIEW, not marked reviewed; unskip puts "- [ ]" back.
+                            id = tk7q2.42.k3x9 from the list; a path must match one item. A ref that matches nothing:
+                            nothing is written. A log that changed meanwhile: its ids are refused, other logs written)
       boss idle-watch      (runs until stopped: prints "IDLE>2m: <team>" once per idle stretch; use it as a Monitor)
       boss plan-check <team | log path>
                            (release gate: OK when the review items in the team's last ## Plan are all [x],
                             else REFUSE and the open ones; exit 0 / 1, 2 if unreadable. <team> = its tile name. Any session)
+      boss diag export [--out <dir>]
+                           (writes one privacy-safe diagnostics zip, default ~/Downloads, prints its path; nothing is uploaded.
+                            Any terminal: "/Applications/Claude Boss.app/Contents/MacOS/ClaudeBoss" cli diag export)
     """
 
     /// Reads a log file only, so teams run it too (no manager token). A name resolves in BOSS_LOGS.
@@ -63,10 +73,39 @@ public enum BossCLI {
         return r.ok ? 0 : 1
     }
 
+    /// `boss diag export`: no manager token needed, so a tester runs it from any terminal.
+    static func diagCommand(_ args: [String], env: [String: String]) -> Int32 {
+        guard args.first == "export", args.count == 1 || (args.count == 3 && args[1] == "--out") else {
+            fputs("usage: boss diag export [--out <dir>]\n", stderr); return 2
+        }
+        let fm = FileManager.default
+        // The real home: under CFFIXED_USER_HOME paths still carry it.
+        let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        let isTest = env["BOSS_VAULT"] != nil
+        let info = Bundle.main.infoDictionary
+        let edition = Edition(info: info, home: home, isTest: isTest)
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(edition.supportDirName(isTest: isTest), isDirectory: true)
+        let out = args.count == 3 ? URL(fileURLWithPath: expandPath(args[2], home: home))
+            : fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "dev") (\(info?["BossGitSha"] as? String ?? "?"))"
+        do {
+            try fm.createDirectory(at: out, withIntermediateDirectories: true)
+            let zip = try Diagnostics.exportNow(support: support, home: home, edition: edition, isTest: isTest,
+                                                bossVersion: version, outDir: out)
+            print(zip.path)
+            return 0
+        } catch {
+            fputs("boss: diagnostics not written: \(error.localizedDescription)\n", stderr)
+            return 1
+        }
+    }
+
     /// `env` is the caller's environment (BOSS_PORT, BOSS_TOKEN, BOSS_SESSION); tests pass their own.
     /// The app also checks that this process runs under the manager session (Q16).
     public static func run(_ args: [String], env: [String: String] = ProcessInfo.processInfo.environment) -> Int32 {
         if args.first == "plan-check" { return planCheckCommand(Array(args.dropFirst()), env: env) }
+        if args.first == "diag" { return diagCommand(Array(args.dropFirst()), env: env) }
         guard let port = env["BOSS_PORT"], let secret = env["BOSS_TOKEN"], let session = env["BOSS_SESSION"] else {
             fputs("boss: only the Claude Boss manager session can run this (BOSS_TOKEN/BOSS_SESSION missing)\n", stderr)
             return 2
@@ -112,6 +151,10 @@ public enum BossCLI {
         case "task":
             guard let body = taskBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
             return call("POST", "/api/task", body, port: port, token: token)
+        case "review":
+            if args.dropFirst() == ["list"] { return call("GET", "/api/review", nil, port: port, token: token) }
+            guard let body = reviewBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
+            return call("POST", "/api/review/skip", body, port: port, token: token)
         case "idle-watch":
             guard args.count == 1 else { fputs(usage + "\n", stderr); return 2 }
             var w = IdleWatch()
@@ -169,7 +212,7 @@ public enum BossCLI {
         return try? JSONEncoder().encode(AskRunRequest(cmd: cmd, why: why, interactive: interactive))
     }
 
-    /// `--question <q> [--options "a|b"] [--task <id or n>] [--team <name>]`, or `--done <id>` / `--from-queue <n>` alone.
+    /// `--question <q> [--options "a|b"] [--task <id or n>] [--team <name>] [--followup <id> --note <text>]`, or `--done <id>` / `--from-queue <n>` alone.
     static func askBody(_ args: [String]) -> Data? {
         var r = AskRequest()
         var i = 0
@@ -180,6 +223,8 @@ public enum BossCLI {
             case "--options": r.options = parseAskOptions(v)
             case "--task": if let n = Int(v) { r.task = n } else { r.taskID = v.hasPrefix("^") ? String(v.dropFirst()) : v }
             case "--team": r.team = v
+            case "--followup": r.followup = v
+            case "--note": r.note = v
             case "--done": r.done = v
             case "--from-queue": guard let n = Int(v) else { fputs("boss: --from-queue needs a line number\n", stderr); return nil }; r.fromQueue = n
             case "--later": guard let n = Int(v) else { fputs("boss: --later needs a line number\n", stderr); return nil }; r.fromQueue = n; r.again = true
@@ -189,6 +234,8 @@ public enum BossCLI {
         }
         guard i == args.count else { fputs("boss: '\(args[i])' needs a value\n", stderr); return nil }
         guard [r.done != nil, r.question != nil, r.fromQueue != nil].filter({ $0 }).count == 1 else { return nil }   // exactly one
+        guard r.question != nil || (r.followup == nil && r.note == nil) else { fputs("boss: --followup and --note need --question\n", stderr); return nil }
+        guard (r.note == nil) == (r.followup == nil) else { fputs("boss: --followup and --note go together\n", stderr); return nil }
         guard r.question != nil || (r.options == nil && r.task == nil && r.taskID == nil && r.team == nil) else { fputs("boss: --done, --from-queue and --later take only a value\n", stderr); return nil }
         return try? JSONEncoder().encode(r)
     }
@@ -240,6 +287,14 @@ public enum BossCLI {
             i += 2
         }
         return try? JSONEncoder().encode(e)
+    }
+
+    /// `skip|unskip <id|path>...`: at least one ref, none a flag.
+    static func reviewBody(_ args: [String]) -> Data? {
+        guard let verb = args.first, verb == "skip" || verb == "unskip", args.count > 1,
+              !args.dropFirst().contains(where: { $0.hasPrefix("-") || $0.isEmpty }) else { return nil }
+        struct Body: Encodable { let refs: [String]; let skip: Bool }
+        return try? JSONEncoder().encode(Body(refs: Array(args.dropFirst()), skip: verb == "skip"))
     }
 
     /// `<id> --name <team> [--task <t>] [--force]`; the app validates the values.

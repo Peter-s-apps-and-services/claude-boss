@@ -7,7 +7,7 @@ import Testing
 @Test func parsesAllStatusesAndOptionalFields() {
     let text = """
     # Tasks
-    - [ ] QA on web | web-qa | /Users/p/Local Dev/web
+    - [ ] QA on web | web-qa | /Users/sam/Local Dev/web
     - [/] Improve identity | identity
     - [?] Pick a name
     - [x] Ship it
@@ -18,7 +18,7 @@ import Testing
     let r = parseTasks(text)
     #expect(r.badLines.isEmpty)
     #expect(r.items.map(\.status) == [.todo, .running, .waiting, .done, .done, .cancelled])
-    #expect(r.items[0].dir == "/Users/p/Local Dev/web")
+    #expect(r.items[0].dir == "/Users/sam/Local Dev/web")
     #expect(r.items[0].team == "web-qa")
     #expect(r.items[1].dir == nil)
     #expect(r.items[2].team == nil)
@@ -40,7 +40,7 @@ import Testing
     #expect(TaskFilter.todo.matches(.todo))
     #expect(!TaskFilter.todo.matches(.running))
     #expect(!TaskFilter.todo.matches(.waiting))
-    #expect(!TaskFilter.waiting.matches(.todo))   // WAIT means waiting on Sam only
+    #expect(!TaskFilter.waiting.matches(.todo))   // WAIT means waiting on Alex only
 }
 
 @Test func numbersTasksByFilePositionSkippingNonTasks() {
@@ -106,7 +106,7 @@ private let assistantLine = """
 }
 
 @Test func mapsCwdToTranscriptDir() {
-    #expect(transcriptDirName(for: "/Users/p/Local Dev/web") == "-Users-p-Local-Dev-web")
+    #expect(transcriptDirName(for: "/Users/sam/Local Dev/web") == "-Users-sam-Local-Dev-web")
     #expect(transcriptDirName(for: "/a/b_c.d") == "-a-b-c-d")
     // Claude keys transcripts by the real path: /tmp is a symlink to /private/tmp.
     #expect(transcriptDirName(for: "/tmp") == "-private-tmp")
@@ -116,16 +116,16 @@ private let assistantLine = """
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("tx-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: home) }
     let id = "0b9a3c1e-7d2f-4c5a-9e8b-1f2a3b4c5d6e"
-    let own = home.appendingPathComponent("projects/-Users-p-Local-Dev-x")
+    let own = home.appendingPathComponent("projects/-Users-sam-Local-Dev-x")
     try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
-    #expect(transcriptFile(claudeHome: home, cwd: "/Users/p/Local Dev/x", sessionID: id) == nil)
+    #expect(transcriptFile(claudeHome: home, cwd: "/Users/sam/Local Dev/x", sessionID: id) == nil)
     let other = home.appendingPathComponent("projects/-shortened-123")
     try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
     try Data().write(to: other.appendingPathComponent(id + ".jsonl"))
-    #expect(transcriptFile(claudeHome: home, cwd: "/Users/p/Local Dev/x", sessionID: id)?.lastPathComponent == id + ".jsonl")
+    #expect(transcriptFile(claudeHome: home, cwd: "/Users/sam/Local Dev/x", sessionID: id)?.lastPathComponent == id + ".jsonl")
     try Data().write(to: own.appendingPathComponent(id + ".jsonl"))
-    #expect(transcriptFile(claudeHome: home, cwd: "/Users/p/Local Dev/x", sessionID: id)?.deletingLastPathComponent().lastPathComponent == "-Users-p-Local-Dev-x")
-    #expect(transcriptFile(claudeHome: home, cwd: "/Users/p/Local Dev/x", sessionID: "../../etc/passwd") == nil)
+    #expect(transcriptFile(claudeHome: home, cwd: "/Users/sam/Local Dev/x", sessionID: id)?.deletingLastPathComponent().lastPathComponent == "-Users-sam-Local-Dev-x")
+    #expect(transcriptFile(claudeHome: home, cwd: "/Users/sam/Local Dev/x", sessionID: "../../etc/passwd") == nil)
 
     let rows: [(text: String, isWrapped: Bool)] = [("Error: model not ", false), ("found   ", true), ("", false), ("> ", false), ("  ", false)]
     #expect(joinScreenRows(rows) == "Error: model not found\n\n>")
@@ -227,35 +227,37 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
 @Test func freshAndResumeArgs() {
     let spec = LaunchSpec(name: "web-qa", dir: "/x", sessionID: "u1", task: "QA", model: "sonnet", role: .team)
     let fresh = claudeArgs(spec, resume: false, settingsPath: "/s.json", systemPrompt: "P",
-                           vaultDir: "/v", initialPrompt: "go")
+                           initialPrompt: "go")
     #expect(Array(fresh.prefix(4)) == ["--session-id", "u1", "--name", "web-qa"])
     #expect(fresh.last == "go")
     #expect(fresh.contains("auto"))
     let resumed = claudeArgs(spec, resume: true, settingsPath: "/s.json", systemPrompt: "P",
-                             vaultDir: "/v", initialPrompt: nil)
+                             initialPrompt: nil)
     #expect(Array(resumed.prefix(4)) == ["--resume", "u1", "--name", "web-qa"])
     #expect(!resumed.contains("--session-id"))
     #expect(!resumed.contains("--plugin-dir"))
     let plug = claudeArgs(spec, resume: true, settingsPath: "/s.json", systemPrompt: "P",
-                          vaultDir: "/v", initialPrompt: nil, pluginDir: "/App/plugin/boss")
+                          initialPrompt: nil, pluginDir: "/App/plugin/boss")
     #expect(plug.firstIndex(of: "--plugin-dir").map { plug[$0 + 1] } == "/App/plugin/boss")
+    // The vault comes through the settings (additionalDirectories): --add-dir raises Claude Code's dialog.
+    #expect(!fresh.contains("--add-dir") && !resumed.contains("--add-dir"))
 }
 
 @Test func remoteControlOnlyForManager() {
     let mgr = LaunchSpec(name: "mgr", dir: "/x", sessionID: "m1", task: "GM", model: nil, role: .manager)
     let team = LaunchSpec(name: "web-qa", dir: "/x", sessionID: "t1", task: "QA", model: nil, role: .team)
     let on = claudeArgs(mgr, resume: true, settingsPath: "/s.json", systemPrompt: "P",
-                        vaultDir: "/v", initialPrompt: "go", remoteControl: true)
+                        initialPrompt: "go", remoteControl: true)
     let i = on.firstIndex(of: "--remote-control")
     #expect(i != nil)
     #expect(on[i! + 1] == remoteSessionName)
     #expect(on.last == "go")   // the optional flag value never swallows the prompt
     #expect(Array(on.prefix(4)) == ["--resume", "m1", "--name", "mgr"])   // mgr stays the address
     let off = claudeArgs(mgr, resume: true, settingsPath: "/s.json", systemPrompt: "P",
-                         vaultDir: "/v", initialPrompt: nil, remoteControl: false)
+                         initialPrompt: nil, remoteControl: false)
     #expect(!off.contains("--remote-control"))
     let teamOn = claudeArgs(team, resume: false, settingsPath: "/s.json", systemPrompt: "P",
-                            vaultDir: "/v", initialPrompt: "go", remoteControl: true)
+                            initialPrompt: "go", remoteControl: true)
     #expect(!teamOn.contains("--remote-control"))
 }
 
@@ -288,10 +290,18 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
     #expect(raw.contains("$BOSS_TOKEN") && raw.contains("$BOSS_SESSION"))   // per-session token from env, never on disk
     #expect(v["hooks"]?["PermissionRequest"] != nil)
     #expect(v["hooks"]?["SubagentStart"] != nil && v["hooks"]?["SubagentStop"] != nil)
+    // The vault as an additional directory, merged with a test instance's deny list.
+    let both = try JSONDecoder().decode(JSONValue.self, from: sessionSettingsJSON(port: 1, statusLineCommand: "/s",
+                                        deny: ["Bash(x)"], additionalDirectories: ["/v/AI/Claude Boss"]))
+    #expect(both["permissions"]?["deny"] == .array([.string("Bash(x)")]))
+    #expect(both["permissions"]?["additionalDirectories"] == .array([.string("/v/AI/Claude Boss")]))
+    let dirsOnly = try JSONDecoder().decode(JSONValue.self, from: sessionSettingsJSON(port: 1, statusLineCommand: "/s",
+                                            additionalDirectories: ["/v"]))
+    #expect(dirsOnly["permissions"]?["deny"] == nil && dirsOnly["permissions"]?["additionalDirectories"] == .array([.string("/v")]))
 }
 
 @Test func statusLineHandsOffToUsersOwnCommand() throws {
-    let home = "/Users/p/.claude"
+    let home = "/Users/sam/.claude"
     let fallback = ownStatusLineShell(settingsJSON: nil, claudeHome: home)
     #expect(fallback.contains("\(home)/statusline.sh"))
     #expect(ownStatusLineShell(settingsJSON: Data("{}".utf8), claudeHome: home) == fallback)
@@ -346,15 +356,15 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
 }
 
 @Test func personalFolderGuardResistsBypasses() {
-    let home = "/Users/p"
-    #expect(isForbiddenDir("/Users/p/Documents/Personal", blocked: [home + "/Documents/Personal"]))
-    #expect(isForbiddenDir("/Users/p/Documents/Personal/Projects/x", blocked: [home + "/Documents/Personal"]))
-    #expect(isForbiddenDir("/Users/p/documents/personal/Projects/x", blocked: [home + "/Documents/Personal"]))
-    #expect(isForbiddenDir("/Users/p/Documents//Personal/x", blocked: [home + "/Documents/Personal"]))
-    #expect(isForbiddenDir("/Users/p/Documents/../Documents/Personal/x", blocked: [home + "/Documents/Personal"]))
-    #expect(!isForbiddenDir("/Users/p/Documents/PersonalNotes", blocked: [home + "/Documents/Personal"]))
-    #expect(!isForbiddenDir("/Users/p/Local Dev/web", blocked: [home + "/Documents/Personal"]))
-    #expect(!isForbiddenDir("/Users/p/Documents/Personal", blocked: []))   // nothing blocked by default
+    let home = "/Users/sam"
+    #expect(isForbiddenDir("/Users/sam/Documents/Private", blocked: [home + "/Documents/Private"]))
+    #expect(isForbiddenDir("/Users/sam/Documents/Private/Projects/x", blocked: [home + "/Documents/Private"]))
+    #expect(isForbiddenDir("/Users/sam/documents/private/Projects/x", blocked: [home + "/Documents/Private"]))
+    #expect(isForbiddenDir("/Users/sam/Documents//Private/x", blocked: [home + "/Documents/Private"]))
+    #expect(isForbiddenDir("/Users/sam/Documents/../Documents/Private/x", blocked: [home + "/Documents/Private"]))
+    #expect(!isForbiddenDir("/Users/sam/Documents/PrivateNotes", blocked: [home + "/Documents/Private"]))
+    #expect(!isForbiddenDir("/Users/sam/Local Dev/web", blocked: [home + "/Documents/Private"]))
+    #expect(!isForbiddenDir("/Users/sam/Documents/Private", blocked: []))   // nothing blocked by default
 }
 
 @Test func recognisesOnlyTheTrustDialog() {
@@ -385,6 +395,17 @@ private func payload(_ event: String, type: String? = nil, last: String? = nil) 
     #expect(!isTrustPrompt("Quick safety check: is this a project you created or one you trust?"))
     // The bypass-permissions warning also offers "No, exit": arrow down + Return there would accept it.
     #expect(!isTrustPrompt("WARNING: Claude Code running in Bypass Permissions mode\n❯ 1. No, exit\n  2. Yes, I accept"))
+}
+
+@Test func recognisesTheTrustDialogFromItsProgramStatusOnly() {
+    // Captured from Claude Code 2.1.326 (OSC 7501, msg decoded): the folder-trust dialog, then a tool prompt.
+    #expect(isFolderTrustStatus([(state: "blocked", message: "trust this folder")]))
+    #expect(isFolderTrustStatus([(state: "idle", message: nil), (state: "blocked", message: "trust this folder")]))
+    #expect(!isFolderTrustStatus([(state: "blocked", message: "approve Bash: curl -sI https://example.com")]))
+    #expect(!isFolderTrustStatus([(state: "idle", message: nil)]))
+    #expect(!isFolderTrustStatus([(state: "working", message: "trust this folder")]))   // only while it blocks
+    #expect(!isFolderTrustStatus([(state: "blocked", message: "trust this folder too")]))
+    #expect(!isFolderTrustStatus([]))   // cleared, or no report (title reports off)
 }
 
 @Test func trustAnswerIsOneArrowDownThenReturn() {
@@ -505,7 +526,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 @Test func pastSessionPrefersRenameThenAITitleThenPrompt() {
     let head = """
     {"type":"custom-title","customTitle":"old","sessionId":"x"}
-    {"type":"user","isMeta":true,"message":{"role":"user","content":"meta"},"cwd":"/Users/p/proj"}
+    {"type":"user","isMeta":true,"message":{"role":"user","content":"meta"},"cwd":"/Users/sam/proj"}
     {"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}
     {"type":"user","message":{"role":"user","content":[{"type":"tool_result"}]}}
     {"type":"user","message":{"role":"user","content":"fix the\\nlogin bug"}}
@@ -515,7 +536,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
     """
     let d = Date(timeIntervalSince1970: 1000)
     let s = parsePastSession(head: head, id: sid, modified: d)
-    #expect(s == PastSession(id: sid, dir: "/Users/p/proj", title: "renamed", lastActivity: d))
+    #expect(s == PastSession(id: sid, dir: "/Users/sam/proj", title: "renamed", lastActivity: d))
     let noRename = head.replacingOccurrences(of: "custom-title", with: "x").replacingOccurrences(of: "customTitle", with: "y")
     #expect(parsePastSession(head: noRename, id: sid, modified: d)?.title == "Login fix")
     let promptOnly = noRename.replacingOccurrences(of: "aiTitle", with: "z")
@@ -586,7 +607,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importTeamNameComesFromTitle() {
-    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     #expect(importTeamName(title: "Fix the Import sheet!", folder: "boss", taken: [], p) == "fix-the-import-sheet")
     #expect(importTeamName(title: "", folder: "Claude Boss", taken: [], p) == "claude-boss")
     #expect(importTeamName(title: "日本語", folder: "日本", taken: [], p) == "imported")
@@ -602,7 +623,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importTeamNameFitsTheTestPrefix() {
-    let p = BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true)
+    let p = BossPaths(vault: "/scratch", user: "Alex", projectsDir: "/p", isTest: true)
     let name = importTeamName(title: String(repeating: "y", count: 40), folder: "x", taken: [], p)
     #expect(name.count == 19)
     #expect(isValidTeamName(teamSessionName(name, p), manager: p.managerName))
@@ -611,7 +632,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func defaultVaultKeepsMgrNames() {
-    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     #expect(p.managerName == "mgr")
     #expect(teamSessionName("qa", p) == "qa")
     #expect(teamPrompt(name: "qa", task: "T", p).contains("session named \"mgr\""))
@@ -621,7 +642,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func testVaultUsesOwnNames() {
-    let p = BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true)
+    let p = BossPaths(vault: "/scratch", user: "Alex", projectsDir: "/p", isTest: true)
     #expect(p.managerName == "mgr-test")
     #expect(teamSessionName("qa", p) == "test-qa")
     #expect(teamSessionName("test-qa", p) == "test-qa")   // never double-prefixed
@@ -640,7 +661,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func importBriefCarriesTheTeamRules() {
-    let b = importBrief(name: "test-x", task: "fix it", BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: true))
+    let b = importBrief(name: "test-x", task: "fix it", BossPaths(vault: "/scratch", user: "Alex", projectsDir: "/p", isTest: true))
     #expect(b.hasPrefix("[BOSS] IMPORTED"))
     #expect(b.contains(needsHumanMarker))
     #expect(b.contains("TEAM MANAGER \"test-x\""))
@@ -651,13 +672,13 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 }
 
 @Test func managerPromptTellsManagerToFlagItself() {
-    let m = managerPrompt(BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: false))
+    let m = managerPrompt(BossPaths(vault: "/scratch", user: "Alex", projectsDir: "/p", isTest: false))
     // The marker appears twice: once describing teams, once telling the manager to use it itself.
     #expect(m.components(separatedBy: needsHumanMarker).count == 3)
-    #expect(m.contains("When YOU need Sam's answer"))
+    #expect(m.contains("When YOU need Alex's answer"))
     #expect(m.contains("Don't use either for FYIs"))
     #expect(m.contains("boss ask --question") && m.contains("ANSWER Q<id>"))
-    #expect(!teamPrompt(name: "x", task: "t", BossPaths(vault: "/scratch", user: "Sam", projectsDir: "/p", isTest: false)).contains("When YOU need"))
+    #expect(!teamPrompt(name: "x", task: "t", BossPaths(vault: "/scratch", user: "Alex", projectsDir: "/p", isTest: false)).contains("When YOU need"))
 }
 
 // MARK: Answers
@@ -786,7 +807,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 
 @Test func parsesWaitingField() {
     let r = parseTasks("""
-    - [?] a | t | /d | waiting: Sam - decide who owns the fix
+    - [?] a | t | /d | waiting: Alex - decide who owns the fix
     - [?] b | t | /d | waiting: team-x
     - [?] c | t | /d
     - [?] d | | | waiting: Ann - pick a | b
@@ -795,7 +816,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
     """)
     #expect(r.badLines == [5, 6])
     #expect(r.items.map(\.title) == ["a", "b", "c", "d"])
-    #expect(r.items[0].waiting == Waiting(who: "Sam", what: "decide who owns the fix"))
+    #expect(r.items[0].waiting == Waiting(who: "Alex", what: "decide who owns the fix"))
     #expect(r.items[1].waiting == Waiting(who: "team-x", what: ""))
     #expect(r.items[2].waiting == nil)
     #expect(r.items[3].waiting?.what == "pick a | b")
@@ -868,6 +889,16 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
     let rows = stride(from: 0, to: chars.count, by: 3).map { (text: String(chars[$0..<min($0 + 3, chars.count)]), isWrapped: false) }
     #expect(rows.count < 400)
     #expect(isTrustPrompt(joinScreenRows(rows, limit: 400), visible: "Esc to\ncancel"))
+}
+
+@Test func trustDialogOpenPrefersTheReportOverTheScreen() {
+    // 2.1.326: the report decides, the screen is never read.
+    #expect(trustDialogOpen(reported: true, blocked: true, startedAgo: 0.3) { false })
+    #expect(!trustDialogOpen(reported: true, blocked: false, startedAgo: 30) { Issue.record("screen read"); return true })
+    // No report this launch (2.1.317-2.1.325, or not yet): the screen, from 2 s.
+    #expect(!trustDialogOpen(reported: false, blocked: false, startedAgo: 1) { Issue.record("screen read"); return true })
+    #expect(trustDialogOpen(reported: false, blocked: false, startedAgo: 3) { true })
+    #expect(!trustDialogOpen(reported: false, blocked: false, startedAgo: 3) { false })
 }
 
 @Test func trustKeysReadTheCursorOnlyOnARedTile() {

@@ -1,7 +1,7 @@
 import AppKit
 import BossCore
 
-/// Q18: the log file, "crashed last time" and Help > Export Diagnostics.
+/// Q18: the log file, "crashed last time" and Help > Send Diagnostics.
 extension Store {
     var logFile: URL { files.support.appendingPathComponent("logs/boss.log") }
     /// Unlike `files.launchMarker` (startup crash → safe mode), this one lives until a clean quit.
@@ -19,7 +19,7 @@ extension Store {
         Log.info("launch: \(versionLine), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         if crashed {
             Log.error("previous run did not quit cleanly")
-            error = String(localized: "\(appEdition.appName) quit unexpectedly last time: Help > Export Diagnostics makes a zip you can send")
+            error = String(localized: "\(appEdition.appName) quit unexpectedly last time: Help > Send Diagnostics makes a zip you can send")
         }
     }
 
@@ -29,37 +29,29 @@ extension Store {
         runMarker.finish()
     }
 
-    /// Writes a redacted zip to Downloads and shows it in Finder.
+    /// Send Diagnostics: writes the privacy-safe zip (BossCore Diagnostics.exportNow) to
+    /// Downloads off the main thread and shows it in Finder. Nothing is uploaded.
     func exportDiagnostics() {
-        let fm = FileManager.default
         // The real home: under CFFIXED_USER_HOME paths still carry it.
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
-        let stamp = ISO8601DateFormatter().string(from: Date()).prefix(16).replacingOccurrences(of: ":", with: "")
-        let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let zip = downloads.appendingPathComponent("\(appEdition.appName) diagnostics \(stamp).zip")
-        // Never the curlrc, bin/boss or session-settings.json: they hold the session token.
-        var list: [(name: String, url: URL)] = [("boss.log", logFile), ("boss.1.log", Log.older(logFile)),
-                                                ("config.json", files.configFile), ("state.json", files.state)]
-        let reports = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/DiagnosticReports")
-        list += Diagnostics.crashReports(in: reports, name: "ClaudeBoss").map { ($0.lastPathComponent, $0) }
-        let notices = notices.history.map { "\($0.date) \($0.text)" }.joined(separator: "\n")
-        let info = """
-            \(versionLine)
-            macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
-            sessions: manager \(manager == nil ? "none" : "running"), \(teams.count) teams
-
-            Recent notices (newest first):
-            \(notices)
-            """
-        do {
-            try Diagnostics.export(files: list, info: info, home: home,
-                                   secrets: [hookKey, NSFullUserName(), NSUserName()]
-                                       + ([manager] + teams).compactMap { $0.map { sessionToken(for: $0.spec.sessionID, key: hookKey) } }, to: zip)
-            Log.info("exported diagnostics to \(zip.path)")
-            NSWorkspace.shared.activateFileViewerSelecting([zip])
-        } catch {
-            Log.error("export diagnostics failed: \(error)")
-            self.error = String(localized: "Export diagnostics failed: \(error.localizedDescription)")
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let tokens = ([manager] + teams).compactMap { $0.map { sessionToken(for: $0.spec.sessionID, key: hookKey) } }
+        let support = files.support, edition = appEdition, isTest = files.paths.isTest, key = hookKey
+        let i = Bundle.main.infoDictionary ?? [:]
+        let version = "\(i["CFBundleShortVersionString"] as? String ?? "dev") (\(i["BossGitSha"] as? String ?? "?"))"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try Diagnostics.exportNow(support: support, home: home, edition: edition, isTest: isTest,
+                                                            bossVersion: version, extraSecrets: [key] + tokens, outDir: downloads) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let zip):
+                    Log.info("exported diagnostics to \(zip.path)")
+                    NSWorkspace.shared.activateFileViewerSelecting([zip])
+                case .failure(let error):
+                    Log.error("export diagnostics failed: \(error)")
+                    self.error = String(localized: "Send Diagnostics failed: \(error.localizedDescription)")
+                }
+            }
         }
     }
 }

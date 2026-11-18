@@ -45,7 +45,7 @@ import Testing
     let p = Process()
     p.executableURL = URL(fileURLWithPath: wrapped.exe)
     p.arguments = wrapped.args
-    // ZDOTDIR: never run Sam's .zshrc; BOSS_BIN is how the app puts `boss` (here: claude) first.
+    // ZDOTDIR: never run Alex's .zshrc; BOSS_BIN is how the app puts `boss` (here: claude) first.
     p.environment = ["HOME": dir.path, "ZDOTDIR": dir.path, "BOSS_BIN": dir.path,
                      "BOSS_TEST_DIR": dir.path, "PATH": "/usr/bin:/bin"]
     p.standardInput = FileHandle.nullDevice   // -i without a tty: no job control, still runs

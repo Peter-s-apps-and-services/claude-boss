@@ -43,7 +43,7 @@ public enum TileState: Equatable, Sendable {
     case idle
     /// A dialog or permission is blocking the session.
     case needsYou(String)
-    /// The team ended a turn with NEEDS-HUMAN: a question only the user can answer.
+    /// The team ended a turn with NEEDS-HUMAN: a question only Alex can answer.
     /// Unlike a dialog, its background agents keep working, so tool activity must not clear it.
     case asking(String)
     case exited
@@ -75,7 +75,7 @@ public enum TileState: Equatable, Sendable {
 }
 
 /// The marker team sessions are told to put in their final message when only
-/// The user can unblock them. Idle alone is not "needs you": a team that finished
+/// Alex can unblock them. Idle alone is not "needs you": a team that finished
 /// and reported to the manager is idle, and flashing it red would be noise.
 public let needsHumanMarker = "NEEDS-HUMAN:"
 
@@ -85,7 +85,7 @@ public func nextState(_ current: TileState, event: HookPayload) -> TileState {
     precondition(!event.session_id.isEmpty)
     switch event.hook_event_name {
     case "UserPromptSubmit":
-        // A new turn: the user (or mgr relaying them) answered. Teams repeat the marker each
+        // A new turn: Alex (or mgr relaying him) answered. Teams repeat the marker each
         // turn until answered, so a turn started by something else re-raises it.
         return .working
     case "PreToolUse", "PostToolUse":
@@ -163,7 +163,7 @@ public struct StatusLine: Decodable, Sendable {
     public let cost: Cost?
 }
 
-/// Turns the user's answer to a NEEDS-HUMAN question into one line that is safe to type.
+/// Turns Alex's answer to a NEEDS-HUMAN question into one line that is safe to type.
 /// Newlines would press Enter mid-answer and control characters (Esc, Ctrl-C) would drive
 /// the TUI instead of typing, so both become spaces. Nil means there is nothing to send.
 public func typedAnswer(_ raw: String) -> String? {

@@ -53,6 +53,22 @@ extension Store {
             guard let t = task() else { return (404, driveJSON(["error": "no task '\(fields["task"] ?? "")'"])) }
             catalog.showLog(t, paths: files.paths)
             return (200, driveJSON(["ok": action, "sheet": catalog.showsDetail ? "TASK" : "LOG", "task": t.title]))
+        case "review":   // task=<...>: the task's REVIEW sheet, as its REVIEW chip
+            guard let t = task() else { return (404, driveJSON(["error": "no task '\(fields["task"] ?? "")'"])) }
+            catalog.showReview(t, paths: files.paths)
+        case "review-pick", "review-unskip":   // line=<1-based log line>: a row's select square / UNSKIP button
+            guard catalog.open == .review, let n = Int(fields["line"] ?? ""),
+                  let item = catalog.reviewItems.first(where: { $0.line == n - 1 }) else { return (404, driveJSON(["error": "no REVIEW row at that line"])) }
+            if action == "review-unskip" {
+                catalog.skipReview([item], skip: false)
+                if !catalog.reviewError.isEmpty { return (409, driveJSON(["error": catalog.reviewError])) }
+            } else if !catalog.reviewSelected.insert(item.line).inserted { catalog.reviewSelected.remove(item.line) }
+        case "review-skip":   // the REVIEW sheet's SKIP n button
+            guard catalog.open == .review else { return (409, driveJSON(["error": "REVIEW sheet not open"])) }
+            let picked = catalog.reviewItems.filter { !$0.reviewed && isReviewable($0.path, home: realHome) && catalog.reviewSelected.contains($0.line) }
+            guard !picked.isEmpty else { return (409, driveJSON(["error": "nothing selected"])) }
+            catalog.skipReview(picked, skip: true)
+            if !catalog.reviewError.isEmpty { return (409, driveJSON(["error": catalog.reviewError])) }
         case "task-start":   // not "start": /api/action's START DAY button owns that name
             // The sheet's START button: asks the manager to brief and spawn a team.
             guard let t = task() else { return (404, driveJSON(["error": "no task '\(fields["task"] ?? "")'"])) }
@@ -61,6 +77,20 @@ extension Store {
             guard !catalog.teamLive(t) else { return (409, driveJSON(["error": "the task's tile is running: the sheet hides START"])) }
             catalog.start(t)
             return catalog.sendStatus(t) == .none ? (409, driveJSON(["error": "START not sent (manager not running?)"])) : (200, ok)
+        case "ask-pin":   // question= [options=a|b] [followup=<id> note=<text>]: pins it as `boss ask` would
+            var r = AskRequest(question: fields["question"], options: fields["options"].map(parseAskOptions))
+            r.followup = fields["followup"]; r.note = fields["note"]
+            let pinned = pinAsk(r)
+            guard let id = pinned.id else { return (400, driveJSON(["error": pinned.error ?? "bad question"])) }
+            return (200, driveJSON(["ok": action, "id": id]))
+        case "ask":   // id=<n> [text=<answer> [send=1]]: opens that pinned question's sheet, as its row; SEND as the button
+            guard let q = asks.first(where: { $0.id == fields["id"] }) else { return (404, driveJSON(["error": "no open question '\(fields["id"] ?? "")'"])) }
+            catalog.showAsk(q, task: nil, paths: files.paths)
+            if let t = fields["text"] { catalog.answerText = t }
+            if fields["send"] == "1" {
+                catalog.sendAsk(q)
+                if catalog.open != nil { return (409, driveJSON(["error": error ?? "not sent"])) }
+            }
         case "hover":
             guard let s = tile() else { return (404, driveJSON(["error": "no tile '\(fields["tile"] ?? "")'"])) }
             guard plans[s.spec.name] != nil else { return (409, driveJSON(["error": "tile '\(s.spec.name)' has no plan to show"])) }
@@ -117,6 +147,7 @@ extension Store {
             }
         case "close": catalog.open = nil; updater.sheetOpen = false; planHover = nil; setupDraft = nil
         case "settings": setupDraft = SetupDraft(files.config)   // the SETTINGS sheet
+        case "diag": exportDiagnostics()   // Help > Send Diagnostics: the zip lands in the test home's Downloads
         case "afk":   // toggles AFK like the menu; answers the new state and how many run popups wait
             toggleAFK(); return (200, driveJSON(["afk": "\(afk)", "runs": "\(runQueue.count)"]))
         case "peek":   // /api/peek for the queue: terminal text (screenshots can show terminals blank)

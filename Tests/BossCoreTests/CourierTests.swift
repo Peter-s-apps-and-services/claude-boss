@@ -84,7 +84,7 @@ func settle(_ c: Courier, _ seconds: Double = 2) async {
 }
 
 @MainActor
-func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
+func alex(_ c: Courier, _ box: FakeBox, _ s: String) {
     for ch in s { let b = Array(String(ch).utf8); if c.key(b) { box.feed(b) } }
 }
 
@@ -98,11 +98,11 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
 
 @Test @MainActor func draftIsStashedAndRestoredWithKeysTypedMeanwhile() async {
     let box = FakeBox(), c = makeCourier(box)
-    userTypes(c, box, "hello wor")
+    alex(c, box, "hello wor")
     try? await Task.sleep(for: .milliseconds(50))
     c.send("[BOSS] ANSWER Q1: yes")
     #expect(c.delivering)
-    userTypes(c, box, "ld")   // lands mid-delivery: held, not merged into the note
+    alex(c, box, "ld")   // lands mid-delivery: held, not merged into the note
     await settle(c)
     #expect(box.submitted == ["[BOSS] ANSWER Q1: yes"])
     #expect(box.value == "hello world")
@@ -112,15 +112,15 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
 
 @Test @MainActor func userOwnStashHoldsInsteadOfOverwriting() async {
     let box = FakeBox(), c = makeCourier(box)
-    userTypes(c, box, "saved"); userTypes(c, box, "\u{13}"); userTypes(c, box, "new draft")
+    alex(c, box, "saved"); alex(c, box, "\u{13}"); alex(c, box, "new draft")
     #expect(box.stash == "saved")
     c.send("[BOSS] note")
     await settle(c, 0.3)
     #expect(box.submitted.isEmpty && box.value == "new draft" && box.stash == "saved")
     #expect(c.heldSince != nil && c.outbox.count == 1)
     #expect(!c.showsBadge() && c.showsBadge(now: Date() + Courier.badgeAfter))
-    // Sam submits: Claude Code pops his stash into the box, so it is a plain draft now.
-    userTypes(c, box, "\r"); c.promptSubmitted("new draft")
+    // Alex submits: Claude Code pops his stash into the box, so it is a plain draft now.
+    alex(c, box, "\r"); c.promptSubmitted("new draft")
     await settle(c)
     #expect(box.submitted == ["new draft", "[BOSS] note"])
     #expect(box.value == "saved" && c.heldSince == nil)
@@ -129,7 +129,7 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
 @Test @MainActor func stashThatDoesNotClearHoldsAndNeverTypesOverDraft() async {
     let box = FakeBox(), c = makeCourier(box)
     box.stashWorks = false
-    userTypes(c, box, "half typed")
+    alex(c, box, "half typed")
     c.send("[BOSS] note")
     await settle(c, 0.3)
     #expect(box.submitted.isEmpty && box.value == "half typed")
@@ -144,7 +144,7 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
 
 @Test @MainActor func slowStashRedrawStillDelivers() async {
     let box = FakeBox(), c = makeCourier(box)
-    userTypes(c, box, "draft")
+    alex(c, box, "draft")
     try? await Task.sleep(for: .milliseconds(30))
     _ = box.screen   // settle what is shown
     box.lateReads = 12   // the stash shows a little more than 1 tick late
@@ -158,7 +158,7 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
     let box = FakeBox()
     let c = Courier(tick: 0.02, write: { writes.append($0); box.feed($0) }, screen: { box.screen }, ready: { true })
     c.send("[BOSS] note")
-    userTypes(c, box, "hi\r")
+    alex(c, box, "hi\r")
     await settle(c)
     #expect(box.submitted == ["[BOSS] note", "hi"])
     #expect(writes.suffix(2) == [Array("hi".utf8), [0x0d]])
@@ -170,7 +170,7 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
     c.send("[BOSS] one")
     await settle(c)
     #expect(box.submitted == ["[BOSS] one"])
-    userTypes(c, box, "draft")
+    alex(c, box, "draft")
     c.send("[BOSS] two")
     await settle(c, 0.3)
     #expect(box.submitted == ["[BOSS] one"] && c.heldSince != nil)
@@ -190,11 +190,11 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
     #expect(box.submitted == ["a", "b", "c"])
 }
 
-// MARK: false holds (badge while Sam's box is empty)
+// MARK: false holds (badge while Alex's box is empty)
 
 @Test @MainActor func keysThatLeaveNoDraftDoNotHoldOnceTheBoxWasSeenEmpty() async {
     let box = FakeBox(), c = makeCourier(box)
-    userTypes(c, box, "\u{1b}"); box.value = ""   // Esc: a key, but no text in the box
+    alex(c, box, "\u{1b}"); box.value = ""   // Esc: a key, but no text in the box
     c.send("[BOSS] one")             // box seen empty: sent, and that proves no draft
     await settle(c)
     box.visible = false              // Ctrl+O transcript view: no box on screen
@@ -208,11 +208,11 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
     var ready = true, logs: [String] = []
     let c = Courier(tick: 0.02, write: { box.feed($0) }, screen: { box.screen }, ready: { ready },
                     log: { logs.append($0) })
-    userTypes(c, box, "saved"); userTypes(c, box, "\u{13}"); userTypes(c, box, "new draft")
+    alex(c, box, "saved"); alex(c, box, "\u{13}"); alex(c, box, "new draft")
     c.send("[BOSS] secret note")
     try? await Task.sleep(for: .milliseconds(300))   // ~15 retries
     #expect(c.heldSince != nil && c.holdReason?.contains("own Ctrl+S stash") == true)
-    #expect(c.holdReason?.contains("Sam") == false)   // every user reads it: no hardcoded name
+    #expect(c.holdReason?.contains("Alex") == false)   // every user reads it: no hardcoded name
     #expect(logs.count == 1 && logs[0].hasPrefix("courier: hold"))
     ready = false; c.flush()         // a permission came up: not a draft hold any more
     try? await Task.sleep(for: .milliseconds(100))   // a retry in flight ends first
@@ -224,18 +224,18 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
 @Test @MainActor func deliverNowSendsPastAnUnseenBoxButNeverTypesOverADraft() async {
     let box = FakeBox(), c = makeCourier(box)
     box.visible = false
-    userTypes(c, box, "x\u{7f}")         // typed and deleted; the box cannot be seen
+    alex(c, box, "x\u{7f}")         // typed and deleted; the box cannot be seen
     box.value = ""
     c.send("[BOSS] one")
     await settle(c, 0.3)
     #expect(box.submitted.isEmpty && c.holdReason?.contains("not visible") == true)
-    #expect(c.holdReason?.contains("Sam") == false)
+    #expect(c.holdReason?.contains("Alex") == false)
     c.deliverNow()
     await settle(c)
     #expect(box.submitted == ["[BOSS] one"] && c.heldSince == nil && c.holdReason == nil)
-    // A real draft with Sam's own stash stays held, DELIVER NOW or not.
+    // A real draft with Alex's own stash stays held, DELIVER NOW or not.
     box.visible = true
-    userTypes(c, box, "saved"); userTypes(c, box, "\u{13}"); userTypes(c, box, "new draft")
+    alex(c, box, "saved"); alex(c, box, "\u{13}"); alex(c, box, "new draft")
     c.send("[BOSS] two")
     await settle(c, 0.3)
     c.deliverNow()
@@ -243,29 +243,29 @@ func userTypes(_ c: Courier, _ box: FakeBox, _ s: String) {
     #expect(box.submitted == ["[BOSS] one"] && box.value == "new draft" && box.stash == "saved")
 }
 
-@Test @MainActor func lateHookOfAQueuedNoteKeepsSamStash() async {
+@Test @MainActor func lateHookOfAQueuedNoteKeepsUserStash() async {
     let box = FakeBox(), c = makeCourier(box)
     c.send("[BOSS] note 1")   // claude is busy: queued, its UserPromptSubmit fires later
     await settle(c)
-    userTypes(c, box, "saved"); userTypes(c, box, "\u{13}"); userTypes(c, box, "new draft")
+    alex(c, box, "saved"); alex(c, box, "\u{13}"); alex(c, box, "new draft")
     c.promptSubmitted("[BOSS] note 1")   // the queued note's hook, after delivery
     c.send("[BOSS] note 2")
     await settle(c, 0.3)
     #expect(box.stash == "saved" && box.value == "new draft" && c.outbox.count == 1)
-    userTypes(c, box, "\r"); c.promptSubmitted("new draft")   // Sam's own submit releases it
+    alex(c, box, "\r"); c.promptSubmitted("new draft")   // Alex's own submit releases it
     await settle(c)
     #expect(box.submitted == ["[BOSS] note 1", "new draft", "[BOSS] note 2"])
 }
 
-@Test @MainActor func lateHookOfSamQueuedPromptKeepsHisNewStash() async {
+@Test @MainActor func lateHookOfUserQueuedPromptKeepsHisNewStash() async {
     let box = FakeBox(), c = makeCourier(box)
-    userTypes(c, box, "foo"); userTypes(c, box, "\r")   // claude is busy: queued, its hook fires later
-    userTypes(c, box, "bar"); userTypes(c, box, "\u{13}"); userTypes(c, box, "baz")
+    alex(c, box, "foo"); alex(c, box, "\r")   // claude is busy: queued, its hook fires later
+    alex(c, box, "bar"); alex(c, box, "\u{13}"); alex(c, box, "baz")
     c.promptSubmitted("foo")   // the late hook of "foo", after his new stash
     c.send("[BOSS] note")
     await settle(c, 0.3)
     #expect(box.stash == "bar" && box.value == "baz" && c.outbox.count == 1)
-    userTypes(c, box, "\r"); c.promptSubmitted("baz")   // his Enter on a draft: stash popped, released
+    alex(c, box, "\r"); c.promptSubmitted("baz")   // his Enter on a draft: stash popped, released
     await settle(c)
     #expect(box.submitted == ["foo", "baz", "[BOSS] note"] && box.value == "bar")
 }

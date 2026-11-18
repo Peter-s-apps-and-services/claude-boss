@@ -109,7 +109,7 @@ public struct ProcessTree: Sendable {
     /// (ppid 1: no live parent, so no Boss and no terminal owns them) whose argv resumes or starts
     /// one of `sessionIDs` AND passes `--settings <settingsPath>`, the hook settings file in this
     /// instance's own support folder (Work, Home and test instances each have their own).
-    /// The user's own `claude --resume <id>` has neither. Not the environment: macOS hides another
+    /// Alex's own `claude --resume <id>` has neither. Not the environment: macOS hides another
     /// process's env from KERN_PROCARGS2.
     public static func orphans(sessionIDs: Set<String>, settingsPath: String) -> [pid_t] {
         guard !sessionIDs.isEmpty, !settingsPath.isEmpty else { return [] }

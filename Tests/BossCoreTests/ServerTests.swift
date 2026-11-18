@@ -143,7 +143,7 @@ struct ServerTests {
         #expect(try await post(#"{"session_id":"a","hook_event_name":"SessionEnd"}"#) == .exited)
     }
 
-    /// The client hangs up while the app holds the reply (Sam answered in the terminal): onGone fires.
+    /// The client hangs up while the app holds the reply (Alex answered in the terminal): onGone fires.
     @Test func clientHangupFiresOnGone() async throws {
         let (server, port, calls) = try await serve(answer: false)
         _ = server

@@ -13,7 +13,7 @@ Chrome is usually at `/Applications/Google Chrome.app` (no Chrome: say so, skip 
 
 ```bash
 C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-U=http://127.0.0.1:47555/<team>/   # what the user opens (Claude Boss live preview)
+U=http://127.0.0.1:47555/<team>/   # what the user opens (Claude Boss live preview; use the port your brief names, Home: 47557)
 [ "$(curl -s -o /dev/null -w '%{http_code}' $U)" = 200 ] || U=file://<absolute path to the html>
 O=<scratchpad>/qa; mkdir -p $O
 for w in 390 1440; do for h in 900 4000; do

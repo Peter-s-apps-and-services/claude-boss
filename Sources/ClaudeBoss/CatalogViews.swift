@@ -52,6 +52,8 @@ final class Catalog {
     var reviewItems: [ReviewItem] = []
     var reviewError = ""
     var reviewHiddenOpen = false
+    /// Waiting rows ticked for SKIP, by log line; cleared on every reload (lines may have moved).
+    var reviewSelected: Set<Int> = []
     /// The Markdown / text review item open in its own sheet, and its (capped) text; nil text: unreadable.
     var reviewDoc: ReviewItem?
     var reviewDocText: String?
@@ -239,7 +241,7 @@ final class Catalog {
 
     private func loadRules(paths: BossPaths, claudeHome: URL) {
         let files = [(String(localized: "CLAUDE BOSS RULES"), paths.rules), (String(localized: "GLOBAL CLAUDE.MD"), claudeHome.path + "/CLAUDE.md")]
-        // ponytail: @-imports inside CLAUDE.md are not expanded; show them if the user starts using them.
+        // ponytail: @-imports inside CLAUDE.md are not expanded; show them if Alex starts using them.
         rules = files.map { ($0.0, $0.1, try? String(contentsOfFile: $0.1, encoding: .utf8)) }
         assert(rules.count == 2)
     }
@@ -369,7 +371,7 @@ struct CatalogSheet: View {
                     }
                 }
             } else if !catalog.saveError.isEmpty {
-                // Red: a failed save needs the user, their edits are not on disk.
+                // Red: a failed save needs Alex, his edits are not on disk.
                 Text(catalog.saveError).font(Theme.mono(10, .bold)).foregroundStyle(Theme.accent).lineLimit(2)
             }
             if viewer == .taskLog, let t = catalog.logItem, catalog.logUnreviewed > 0, let p = catalog.paths {

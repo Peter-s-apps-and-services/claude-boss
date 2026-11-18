@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import BossCore
 
-// Jerusalem: DST ends 2026-10-25 (02:00 -> 01:00), so day boundaries are checked off-UTC.
-private let jlm: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Jerusalem")!; return c }()
+// Athens: DST ends 2026-10-25 (04:00 -> 03:00), so day boundaries are checked off-UTC.
+private let tz: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Athens")!; return c }()
 
 private func at(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
 
@@ -23,13 +23,13 @@ private func write(_ url: URL, _ lines: [String]) {
 }
 
 @Test func dayKeysAreLocalAndPadded() {
-    // 21:30Z on Nov 4 is 23:30 in Jerusalem; 22:30Z is already Nov 5 there.
-    #expect(historyDay(at("2026-11-04T21:30:00Z"), jlm) == "2026-11-04")
-    #expect(historyDay(at("2026-11-04T22:30:00Z"), jlm) == "2026-11-05")
+    // 21:30Z on Nov 4 is 23:30 in Athens; 22:30Z is already Nov 5 there.
+    #expect(historyDay(at("2026-11-04T21:30:00Z"), tz) == "2026-11-04")
+    #expect(historyDay(at("2026-11-04T22:30:00Z"), tz) == "2026-11-05")
 }
 
 @Test func rollupBucketsByLocalHourAcrossMidnight() {
-    var r = HistoryRollup(calendar: jlm)
+    var r = HistoryRollup(calendar: tz)
     for (id, ts) in [("a", "2026-11-04T21:59:00.000Z"), ("b", "2026-11-04T22:01:00.000Z")] {
         r.add(parseUsageLine(Substring(line(id, ts)))!, team: "t", dir: "/d")
     }
@@ -39,7 +39,7 @@ private func write(_ url: URL, _ lines: [String]) {
 }
 
 @Test func ledgerFeedsHourlyOnlyOnce() {
-    var l = UsageLedger(dayStart: at("2026-11-04T22:00:00Z"), calendar: jlm)
+    var l = UsageLedger(dayStart: at("2026-11-04T22:00:00Z"), calendar: tz)
     let r = parseUsageLine(Substring(line("m1", "2026-11-05T08:00:00.000Z")))!
     l.add(r, team: "t", dir: "/d"); l.add(r, team: "t", dir: "/d")   // same message id twice
     #expect(l.hourly.rows.count == 1)
@@ -56,7 +56,7 @@ private func write(_ url: URL, _ lines: [String]) {
     write(dir.appendingPathComponent("s1/subagents/agent-1.jsonl"), [line("m2", "2026-11-03T10:30:00.000Z", model: "claude-haiku-5-5")])
     write(dir.appendingPathComponent("s2.jsonl"), [#"{"type":"agent-name","agentName":"alpha"}"#, #"{"type":"user","cwd":"/x/repo"}"#, line("m1", "2026-11-03T10:00:00.000Z")])
     write(dir.appendingPathComponent("manual.jsonl"), [line("m3", "2026-11-03T11:00:00.000Z")])
-    let rows = scanTranscriptHistory(projects: projects, since: nil, calendar: jlm)
+    let rows = scanTranscriptHistory(projects: projects, since: nil, calendar: tz)
     #expect(rows.count == 3)
     #expect(Set(rows.map(\.team)) == ["alpha", unknownTeam])   // manual.jsonl has no name
     #expect(Set(rows.filter { $0.team == "alpha" }.map(\.dir)) == ["/x/repo"])
@@ -70,11 +70,11 @@ private func write(_ url: URL, _ lines: [String]) {
         return HistoryRow(day: day, hour: 9, team: "t", dir: "/d", model: "claude-opus-5-5", tokens: t)
     }
     var h = UsageHistory()
-    h.absorb([row("2026-11-03", 1), row("2026-11-04", 2), row("2026-11-05", 99)], yesterday: "2026-11-04", today: today, calendar: jlm)
+    h.absorb([row("2026-11-03", 1), row("2026-11-04", 2), row("2026-11-05", 99)], yesterday: "2026-11-04", today: today, calendar: tz)
     #expect(h.rows.map(\.day) == ["2026-11-03", "2026-11-04"])   // today is live, never stored
     #expect(h.filledThrough == "2026-11-04")
     // A later rescan sees the same days again (and more): only the new day goes in.
-    h.absorb([row("2026-11-04", 2), row("2026-11-05", 5)], yesterday: "2026-11-05", today: at("2026-11-06T10:00:00Z"), calendar: jlm)
+    h.absorb([row("2026-11-04", 2), row("2026-11-05", 5)], yesterday: "2026-11-05", today: at("2026-11-06T10:00:00Z"), calendar: tz)
     #expect(h.rows.map(\.tokens.output) == [1, 2, 5])
 }
 
@@ -82,7 +82,7 @@ private func write(_ url: URL, _ lines: [String]) {
     var t = TokenCount(); t.output = 3
     let old = (8...10).map { HistoryRow(day: "2026-10-01", hour: $0, team: "t", dir: "/d", model: "m", tokens: t) }
     var h = UsageHistory()
-    h.absorb(old, yesterday: "2026-11-04", today: at("2026-11-05T10:00:00Z"), calendar: jlm)
+    h.absorb(old, yesterday: "2026-11-04", today: at("2026-11-05T10:00:00Z"), calendar: tz)
     #expect(h.rows.count == 1)
     #expect(h.rows[0].hour == -1)
     #expect(h.rows[0].tokens.output == 9)
@@ -131,7 +131,7 @@ private func write(_ url: URL, _ lines: [String]) {
     let r = parseUsageLine(Substring(l))!
     #expect(abs(estimatedCost(model: r.model, r.tokens) - 8) < 1e-9)   // 1 h write = 2x input
     #expect(r.advisor["claude-fable-5-1"]?.input == 1_000_000)
-    var roll = HistoryRollup(calendar: jlm)
+    var roll = HistoryRollup(calendar: tz)
     roll.add(r, team: "t", dir: "/d")
     #expect(Set(roll.rows.map(\.model)) == ["claude-opus-5-5", "claude-fable-5-1"])
     #expect(abs(roll.rows.reduce(0) { $0 + $1.cost } - 18) < 1e-9)   // advisor priced at its own model

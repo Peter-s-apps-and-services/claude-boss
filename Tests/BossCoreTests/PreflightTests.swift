@@ -223,14 +223,14 @@ private func json(_ s: String) -> Data { Data(s.utf8) }
 @Test func claudeArgsPassesThePermissionMode() {
     let spec = LaunchSpec(name: "t", dir: "/x", sessionID: "u1", task: "T", model: nil, role: .team)
     let args = claudeArgs(spec, resume: false, settingsPath: "/s.json", systemPrompt: "P",
-                          vaultDir: "/v", initialPrompt: nil, permissionMode: .default)
+                          initialPrompt: nil, permissionMode: .default)
     let i = args.firstIndex(of: "--permission-mode")
     #expect(i.map { args[$0 + 1] } == "default")
     #expect(!args.contains("auto"))
 }
 
 @Test func teamPromptMentionsAutoModeOnlyWhenOn() {
-    var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    var p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     #expect(teamPrompt(name: "t", task: "x", p).contains("auto mode is on"))
     p.autoMode = false
     let off = teamPrompt(name: "t", task: "x", p)

@@ -2,8 +2,8 @@ import Testing
 @testable import BossCore
 
 @Test func appLaunchRefusesCliEnvAndUnisolatedDevBuilds() {
-    let app = "/Users/p/Applications/Claude Boss.app/Contents/MacOS/ClaudeBoss"
-    let dev = "/Users/p/Local Dev/claude-boss/.build/debug/ClaudeBoss"
+    let app = "/Users/sam/Applications/Claude Boss.app/Contents/MacOS/ClaudeBoss"
+    let dev = "/Users/sam/Local Dev/claude-boss/.build/debug/ClaudeBoss"
     let scratch = ["BOSS_VAULT": "/tmp/v", "CFFIXED_USER_HOME": "/tmp/h"]
     #expect(appLaunchRefusal(env: [:], executable: app) == nil)
     #expect(appLaunchRefusal(env: ["BOSS_VAULT": "/tmp/v"], executable: app) == nil)
@@ -33,7 +33,7 @@ import Testing
     let vault = ["BOSS_VAULT": "/tmp/v"]
     #expect(testDriveEnabled(env: vault, bundleID: "com.peterv.claudeboss.test"))
     #expect(testDriveEnabled(env: vault, bundleID: nil))   // dev binary from .build (needs BOSS_VAULT to start)
-    // Sam's apps: no BOSS_VAULT, and even with one a shipping id never gets the drive actions.
+    // Alex's apps: no BOSS_VAULT, and even with one a shipping id never gets the drive actions.
     #expect(!testDriveEnabled(env: [:], bundleID: "com.peterv.claudeboss"))
     #expect(!testDriveEnabled(env: [:], bundleID: "com.peterv.claudeboss.test"))
     #expect(!testDriveEnabled(env: vault, bundleID: "com.peterv.claudeboss"))

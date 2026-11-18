@@ -156,7 +156,8 @@ struct AppFiles {
                                 deny: paths.isTest ? testSessionDeny : [],
                                 skillsOff: bossSkillsOff(skillsDir: claudeHome.path + "/skills",
                                                          pluginSkills: paths.pluginDir.map(pluginSkills) ?? [],
-                                                         hidden: config.hiddenSkills)).write(to: settings, options: .atomic)  // live sessions may re-read it
+                                                         hidden: config.hiddenSkills),
+                                additionalDirectories: [paths.root]).write(to: settings, options: .atomic)  // live sessions may re-read it
     }
 
     private func writeScript(_ url: URL, _ body: String) throws {

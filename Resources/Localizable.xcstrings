@@ -37,7 +37,7 @@
     "%@ needs you: %@" : {
       "extractionState" : "manual"
     },
-    "%@ quit unexpectedly last time: Help > Export Diagnostics makes a zip you can send" : {
+    "%@ quit unexpectedly last time: Help > Send Diagnostics makes a zip you can send" : {
       "extractionState" : "manual"
     },
     "%@ tasks, %lld" : {
@@ -157,6 +157,9 @@
     "ANSWER" : {
       "extractionState" : "manual"
     },
+    "ANSWER TO YOUR EARLIER QUESTION" : {
+      "extractionState" : "manual"
+    },
     "ANSWERS %lld" : {
       "extractionState" : "manual"
     },
@@ -200,6 +203,24 @@
       "extractionState" : "manual"
     },
     "Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies at once)" : {
+      "extractionState" : "manual"
+    },
+    "Put it back in REVIEW" : {
+      "extractionState" : "manual"
+    },
+    "SKIP" : {
+      "extractionState" : "manual"
+    },
+    "SKIP %lld" : {
+      "extractionState" : "manual"
+    },
+    "SKIPPED" : {
+      "extractionState" : "manual"
+    },
+    "Select %@ for skip" : {
+      "extractionState" : "manual"
+    },
+    "Select for SKIP" : {
       "extractionState" : "manual"
     },
     "Starter tasks added to Tasks.md: %lld." : {
@@ -397,10 +418,10 @@
     "Expand / return to matrix" : {
       "extractionState" : "manual"
     },
-    "Export Diagnostics…" : {
+    "Send Diagnostics…" : {
       "extractionState" : "manual"
     },
-    "Export diagnostics failed: %@" : {
+    "Send Diagnostics failed: %@" : {
       "extractionState" : "manual"
     },
     "FINISH" : {
@@ -934,6 +955,9 @@
     "TRY AGAIN" : {
       "extractionState" : "manual"
     },
+    "Take the selected items out of REVIEW without marking them reviewed" : {
+      "extractionState" : "manual"
+    },
     "Task" : {
       "extractionState" : "manual"
     },
@@ -997,6 +1021,9 @@
     "Typed into the manager; it reads it when its current turn ends" : {
       "extractionState" : "manual"
     },
+    "UNSKIP" : {
+      "extractionState" : "manual"
+    },
     "UPDATE" : {
       "extractionState" : "manual"
     },
@@ -1049,6 +1076,9 @@
       "extractionState" : "manual"
     },
     "YES" : {
+      "extractionState" : "manual"
+    },
+    "YOU ASKED" : {
       "extractionState" : "manual"
     },
     "YOUR NAME" : {
@@ -1252,10 +1282,16 @@
     "search title or folder" : {
       "extractionState" : "manual"
     },
+    "select all waiting (%lld)" : {
+      "extractionState" : "manual"
+    },
     "sent to %@" : {
       "extractionState" : "manual"
     },
     "session %@" : {
+      "extractionState" : "manual"
+    },
+    "skipped" : {
       "extractionState" : "manual"
     },
     "skydiving…" : {

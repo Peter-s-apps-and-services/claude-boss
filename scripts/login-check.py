@@ -88,7 +88,7 @@ def parse_mcp(text):
             out[name] = "NOT CONFIGURED"
         elif "Connected" in line and "✗" not in line:
             out[name] = "OK"
-        else:  # only an auth state needs the user; "Failed to connect" is a network or server problem
+        else:  # only an auth state needs Alex; "Failed to connect" is a network or server problem
             status = line.rsplit(" - ", 1)[-1].strip() if " - " in line else "unknown"
             out[name] = f"NEEDS LOGIN ({status})" if "auth" in status.lower() else f"FAILED ({status})"
     return out

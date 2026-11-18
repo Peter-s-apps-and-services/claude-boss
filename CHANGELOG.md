@@ -4,6 +4,96 @@ All notable changes to Claude Boss. Newest first.
 
 ## [Unreleased]
 
+## [0.14.21] - 2026-11-18
+
+### Added
+- Q&A follow-up questions keep their context. When you answer a pinned question with a question of your own, the manager answers it and pins the question again with `boss ask --question "..." --followup <old id> --note '<answer>'`; the new question's sheet shows **YOU ASKED** (your reply) and **ANSWER** (the manager's answer, with a COPY row per link) above the question, so the answer is never only in the chat.
+- A reply to a pinned question that ends in "?" now tells the manager it may be a follow-up question (not for email pins).
+
+## [0.14.20] - 2026-11-18
+
+### Changed
+- Release tooling only, no app change: the public community copy keeps the license holder and the commit author the owner chose, and its check still refuses the owner's name or handle anywhere else.
+
+## [0.14.19] - 2026-11-18
+
+### Added
+- REVIEW: skip review items without reviewing them. Tick the select box at the left of one or more waiting items (or select all waiting) and press SKIP n: they leave the REVIEW chip and tab, stay listed at the bottom as "skipped", and UNSKIP puts one back. The team log line becomes `- [-]`, so skipped is told apart from reviewed `[x]`.
+- The manager can do the same for you: `boss review list` shows the items in your REVIEW with ids, `boss review skip <id|path>...` skips several at once and `boss review unskip` undoes it.
+
+## [0.14.18] - 2026-11-18
+
+### Changed
+- Release tooling only, no app change: the public community copy also removes a personal folder name from test data.
+
+## [0.14.17] - 2026-11-18
+
+### Changed
+- Release tooling only, no app change: the public community copy now also removes the owner's name inside code identifiers and test names, work-like example data and region hints, and stops with an error when one of its hiding rules no longer applies.
+
+## [0.14.16] - 2026-11-17
+
+### Fixed
+- Send Diagnostics: folder names in a home path no longer get through when an email or name inside the path was replaced first, teams closed earlier today are aliased like open ones, teams named like everyday words are aliased in crash reports, and log lines of an unknown "name: text" shape are dropped instead of kept. info.txt counts only open teams.
+
+## [0.14.15] - 2026-11-17
+
+### Added
+- Help > Send Diagnostics… (was Export Diagnostics) and, from any Terminal, `"/Applications/Claude Boss.app/Contents/MacOS/ClaudeBoss" cli diag export [--out <folder>]` write one zip for a bug report: Claude Boss, Claude Code and macOS versions, the Mac model, the app log, settings and crash reports. Nothing is uploaded; you send the zip by hand.
+- The app log now records structured events (session start and ready time, tile state changes, trust prompts seen and answered, auto-recover nudges and restarts, session exits with uptime, manager start failures, uncaught exceptions), so a diagnostics zip shows why a tile got stuck or a session died.
+
+### Changed
+- The diagnostics zip is privacy-safe by design: log lines are rebuilt from known formats only (team names become team-1, team-2..., folders, quoted text and terminal text are removed, unknown lines become `<unrecognized>`, repeated lines are collapsed), settings are shown as flags only, `state.json` and notice texts are no longer included, and crash reports lose your home path, user name and device ids. A secret scan (built-in patterns, plus gitleaks when installed) checks every file first and refuses to write the zip on any hit.
+
+## [0.14.14] - 2026-11-17
+
+### Fixed
+- Review pages built with the `readable-text` starter skill no longer get oversized headlines on wide or non-Retina screens (capped at 34px), a stray rule line at the top of cards, or tables and captions larger than the body text. Status badges keep their colours.
+
+## [0.14.13] - 2026-11-17
+
+### Changed
+- The review site home page (http://127.0.0.1:47555/) is easier to read: a warm newspaper-paper background with brown-black ink instead of near-white, larger text that grows on wide windows (and is a little larger and heavier on non-Retina monitors), and table headers, folder paths and dates at full reading size.
+- The bundled `readable-text` starter skill (version 2) and the `boss:review-page` and `boss:explainer` skills now set every new review page on warm paper, with type that grows on wide windows, a 1x-monitor rule, tables, captions and tags at a readable size, and writing rules: short headlines with a one-line summary under them, bullets of 3 lines or fewer, at most 2 numbers per sentence, and one source tag per claim instead of one after every number.
+
+## [0.14.12] - 2026-11-17
+
+### Fixed
+- The "Adding a new directory" prompt no longer appears at all: sessions get the Claude Boss vault folder through their settings instead of `--add-dir`, so new tiles, resumed tiles and narrow tiles start without it. Teams still read and write the vault as before.
+- Auto-trust now spots Claude Code's "trust this folder?" prompt from the status Claude Code reports to the terminal (Claude Code 2.1.326 and later), not by reading the tile's text, so it works at any tile width. With auto-trust off the tile still turns red until you answer. Claude Code 2.1.317 to 2.1.325 do not report it, so there Boss still reads the tile as before (very narrow tiles go red for you to answer).
+
+## [0.14.11] - 2026-11-17
+
+### Fixed
+- Auto-trust now also answers Claude Code's "Adding a new directory" prompt (new in Claude Code 2.1.326) for the Claude Boss vault folder, which every session adds. Before, every new tile sat red at startup on it. Only the exact vault path is answered, never another folder. Folder trust and this prompt each get one answer per launch; when Claude Code holds the first key ("To add it, press ↓ to Yes, then Enter"), Boss answers once more as it asks, and the brief is never typed into the prompt. With auto-trust off the tile turns red ("Trust this folder?"). Not yet covered: tiles resumed after a restart (the answer only holds for one session) and tiles narrower than ~10 columns; there you answer in the tile.
+
+## [0.14.10] - 2026-11-16
+
+### Fixed
+- `boss task <id> --status done` now also prints the team log's unticked review lines (with the log path), so the manager ticks the ones you no longer need in the same step instead of leaving them in REVIEW.
+- The Q&A tab no longer refuses a new answer at 50 saved: the oldest one is retired to make room, and the reply names it. The manager is told to save each factual answer before it replies.
+- Auto-recover now nudges a team that sits idle after a restart stopped its background agent or command ("didn't finish before the previous session ended"). Before, such a tile sent no hook and was never treated as stuck. The nudge says the job was stopped and to re-run it.
+
+## [0.14.9] - 2026-11-16
+
+### Fixed
+- Claude Boss Home serves its live preview on port 47557 (test 47558), so it no longer takes 47555 from the work app. While both ran, the work app logged 'preview server failed' every 10 seconds and its teams' preview URLs didn't load. The work URL stays http://127.0.0.1:47555/<team>/.
+
+## [0.14.8] - 2026-11-15
+
+### Added
+- The live preview has a home page: open http://127.0.0.1:47555/ to see every review page in ~/Downloads/claude-review (every .html, not only index.html), newest first, with its title, folder and file, when it last changed, and the task its team belongs to with that task's status. A filter box narrows the list and a checkbox hides pages of done or cancelled tasks. The list is built fresh on each load; review pages cannot read it.
+
+## [0.14.7] - 2026-11-15
+
+### Changed
+- Tile title bars are always two lines: number and team name on top, then plan chip, model, agents, state and buttons. Tiles side by side now have the same bar height, so their step lines and terminals line up at every grid size and TEXT size.
+
+## [0.14.6] - 2026-11-15
+
+### Added
+- Contributors: a project skill prepares the scrubbed community copy of a release tag: it snapshots the tag, rewrites work names, refuses any word from an easy-to-extend word list, runs the tests, gitleaks, a fresh-clone install with launch smoke, and writes the prompt the owner's personal account uses to review and push it. It never pushes.
+
 ## [0.14.5] - 2026-11-15
 
 ### Fixed
@@ -497,7 +587,7 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 ### Fixed
 - A failing update check is now visible: after 3 failed checks in a row the title bar shows UPDATE CHECK FAILED; click for the reason.
 - Your own status line keeps rendering wherever your settings.json `statusLine.command` points, not only at `~/.claude/statusline.sh`.
-- The held-message popover says "you" instead of the user's name.
+- The held-message popover says "you" instead of "Alex".
 
 ### Docs
 - README: new Uninstall section listing everything Claude Boss puts on a Mac; PRIVACY.md links to it.
@@ -505,12 +595,12 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 ## [0.13.11] - 2026-11-05
 
 ### Fixed
-- Courier: a prompt the user sends while the manager is busy no longer leaves their next Ctrl+S stash at risk. Its submit reaches the app only when claude gets to it, maybe after they stashed a new draft, and that used to count as "stash gone". Now their own Enter on a draft clears the flag.
+- Courier: a prompt Alex sends while the manager is busy no longer leaves his next Ctrl+S stash at risk. Its submit reaches the app only when claude gets to it, maybe after he stashed a new draft, and that used to count as "stash gone". Now his own Enter on a draft clears the flag.
 
 ## [0.13.10] - 2026-11-05
 
 ### Fixed
-- Courier no longer risks overwriting the user's own Ctrl+S stash. A note sent while the manager was busy reports its submit only when claude gets to it; that late report used to count as the user submitting, so a later note could press Ctrl+S over their stash. The courier now recognises its own notes by their text.
+- Courier no longer risks overwriting Alex's own Ctrl+S stash. A note sent while the manager was busy reports its submit only when claude gets to it; that late report used to count as Alex submitting, so a later note could press Ctrl+S over his stash. The courier now recognises its own notes by their text.
 
 ## [0.13.9] - 2026-11-05
 
@@ -649,12 +739,12 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 - Dropping files or images onto the manager column works again after START (or any manager swap). The manager's drop target kept pointing at the old, ended manager session and refused every drop until the app was relaunched; the old manager's dead terminal also stayed inside it.
 - UPDATE applies exactly the ref it checked (`git merge --ff-only <ref>`) instead of `git pull --ff-only`, which failed with "no tracking information" on a branch without an upstream.
 - A "Claude Boss Dev" certificate that exists but is not trusted no longer aborts `install.sh`: `bundle.sh` signs ad-hoc then, and `make-signing-cert.sh` says how to fix it instead of "nothing to do".
-- Text a colleague or their manager sees no longer says the owner's name: the `boss` help, the ask-run queue error, and the answer and review sheets fall back to "you". Teams are told to append a session note only if they have a /log skill.
+- Text a colleague or their manager sees no longer says "Alex": the `boss` help, the ask-run queue error, and the answer and review sheets fall back to "you". Teams are told to append a session note only if they have a /log skill.
 - `install.sh` creates or repairs a per-user self-signed "Claude Boss Dev" signing certificate on its first Terminal run (no admin; `BOSS_NO_SIGNING_CERT=1` skips it), so a colleague's privacy grants survive every UPDATE. UPDATE never creates it, it only warns. `make-signing-cert.sh` re-trusts an existing untrusted certificate instead of asking you to delete it.
 - Info.plist has usage strings for the privacy prompts child sessions can trigger (Apple Events, microphone, camera, Documents/Desktop/Downloads, removable and network volumes, local network, contacts, calendars, reminders, photos), saying a session asked and the app itself never does.
 - UPDATE stops with a clear message when the app's source folder is no longer a git clone of claude-boss (moved, deleted, ZIP, other remote) instead of saying "Already on the latest version". It fetches the remote of its ref, not always `origin`, and no longer overrides your own `core.sshCommand` (1Password and similar agents).
-- Claude Boss Home suggests your home folder as projects folder in SETUP instead of `~/Documents/Personal/Projects`.
-- email-watch accepts any name (é, Hebrew); only characters that would break its config line are refused.
+- Claude Boss Home suggests your home folder as projects folder in SETUP instead of a fixed projects folder.
+- email-watch accepts any name (é, Greek); only characters that would break its config line are refused.
 - README: real clone URL and repo access, Swift 6 / CLT 16 and network requirements, the signing cert in Install, git clone not ZIP, keep the clone in place; `<your name>` in heading examples; duplicate RELOAD bullet removed.
 
 ### Removed
@@ -697,7 +787,7 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 - REVIEW: Markdown and text items (`.md`, `.markdown`, `.txt`) open inside the app in a DOCUMENT sheet, rendered like LOG / RULES / CHANGELOG, with OPEN IN APP and MARK REVIEWED. Standalone image lines render when the image is under your home folder; web links open in the browser, `file://` links do nothing.
 
 ### Changed
-- Done tasks (`[x]`) stop counting in the REVIEW chip and tab, unless the item line says "(needs <user>)". Their items stay visible in LOG and the REVIEW sheet.
+- Done tasks (`[x]`) stop counting in the REVIEW chip and tab, unless the item line says "(needs Alex)". Their items stay visible in LOG and the REVIEW sheet.
 
 ### Changed
 - `scripts/install.sh` installs into `/Applications` when it is writable without sudo (admin users), else into `~/Applications` with a one-line note. UPDATE, its green dot and the relaunch use whichever of the two holds the app (with both, the one installed last); the tooltip names the real folder. An old `~/Applications` copy is left in place.
@@ -731,10 +821,10 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 ### Added
 - Idle mascot scene 10, "head banging…": the crab backs up, charges and bonks a pixel brick wall (wall jolts, "!", circling stars, dust); a crack grows over three bonks, then the wall resets.
 - Title-bar messages can be dismissed (click or ×). Info and warnings fade after 60 s, errors stay. A "!N" counter opens the last 20 with times, and a repeat of the same message replaces the old one.
-- Documents for review: a team lists screenshots, PDFs, reports or folders under "## For <user> to review" in its log (`- [ ] /absolute/path — note`). The task row shows a red REVIEW n chip and a REVIEW tab filters to those tasks. The REVIEW sheet lists each item with a thumbnail, note, size and date; click opens it with its default app (folders in Finder), OPEN ALL opens every waiting one, the checkbox writes `[x]` back to the log. Only files under your home folder open; executables and app bundles are revealed in Finder, never run.
+- Documents for review: a team lists screenshots, PDFs, reports or folders under "## For Alex to review" in its log (`- [ ] /absolute/path — note`). The task row shows a red REVIEW n chip and a REVIEW tab filters to those tasks. The REVIEW sheet lists each item with a thumbnail, note, size and date; click opens it with its default app (folders in Finder), OPEN ALL opens every waiting one, the checkbox writes `[x]` back to the log. Only files under your home folder open; executables and app bundles are revealed in Finder, never run.
 - Draggable divider between the manager and the matrix (triangle grip, double-click resets, width remembered).
 - QUESTIONS FOR YOU strip pinned above the manager terminal, fed by `boss ask --question ... [--options a|b|c] [--task n]` (and `--done <id>`). Clicking one opens the answer sheet; SEND types `[BOSS] ANSWER Q<id> ("<question>"): ...`. Questions survive relaunch and keep the manager column red.
-- ANSWER on a [?] task opens a sheet with the question in large type, quick-answer buttons from the team log's "## Question for <user>" block, and a multi-line box (Cmd+Enter sends); a task waiting on someone else offers RESUME instead.
+- ANSWER on a [?] task opens a sheet with the question in large type, quick-answer buttons from the team log's "## Question for Alex" block, and a multi-line box (Cmd+Enter sends); a task waiting on someone else offers RESUME instead.
 - Alternate app icons in assets/icon (the app icon is unchanged); switch with `scripts/set-icon.sh <0-6|8|crown>` then `scripts/install.sh`.
 
 ## [0.5.0]
@@ -753,13 +843,13 @@ First community release. Sums up 0.13.66 to 0.13.77 (details in their entries be
 ## [0.4.0]
 
 ### Added
-- WAIT tasks say what they wait on: optional 4th field in Tasks.md, `- [?] Title | team | /dir | waiting: <user> - decide who owns the fix`. The row shows "waiting on <who>: <what>" (the user in red), "waiting on: unknown - ask mgr" when missing. Old 3-field lines still work.
+- WAIT tasks say what they wait on: optional 4th field in Tasks.md, `- [?] Title | team | /dir | waiting: Alex - decide who owns the fix`. The row shows "waiting on <who>: <what>" (Alex in red), "waiting on: unknown - ask mgr" when missing. Old 3-field lines still work.
 - RESUME and ANSWER… buttons on [?] rows and in the task's log sheet; they type `[BOSS] RESUME task <n>: <title>` / `[BOSS] ANSWER task <n>: <text>` to the manager, whose prompt now handles both.
 
 ## [0.3.0]
 
 ### Added
-- `boss ask-run`: the manager asks the user to run a command via a popup (RUN / COPY / CANCEL); the result is typed back to the manager.
+- `boss ask-run`: the manager asks Alex to run a command via a popup (RUN / COPY / CANCEL); the result is typed back to the manager.
 - Idle mascot v2: Clawd-style crab (redrawn, 8x6 block, square eyes, arm nubs, stubby legs) and four new scenes: typing on a laptop, lightbulb idea, strolling, peekaboo over a laptop lid.
 - Each tile title and the manager header show the session's model ("boss-askrun · Sonnet 5.5"), updated from the status line.
 

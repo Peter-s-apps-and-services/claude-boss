@@ -10,14 +10,14 @@ private func minter(_ ids: [String]) -> () -> String {
 
 @Test func taskIDParsedAnywhereAndStripped() {
     let r = parseTasks("""
-    - [?] Fix it | t1 | /d | waiting: Sam - A or B ^tab12
+    - [?] Fix it | t1 | /d | waiting: Alex - A or B ^tab12
     - [x] Done | t2 | /d ^tcd34 - DONE: shipped
     - [ ] Bare ^tef56
     - [ ] No id | t3
     """)
     #expect(r.badLines.isEmpty)
     #expect(r.items.map(\.key) == ["tab12", "tcd34", "tef56", nil])
-    #expect(r.items[0].waiting == Waiting(who: "Sam", what: "A or B"))
+    #expect(r.items[0].waiting == Waiting(who: "Alex", what: "A or B"))
     #expect(r.items[1].dir == "/d - DONE: shipped")
     #expect(r.items[2].title == "Bare")
     #expect(r.items[3].ref == "4")
@@ -25,9 +25,9 @@ private func minter(_ ids: [String]) -> () -> String {
 }
 
 @Test func assignAddsIDLastAndLeavesOthers() {
-    let text = "# Tasks\n- [ ] A | t1 | /d ^taaaa\n- [?] B | t2 | /d | waiting: Sam - x  \n- [ ] C"
+    let text = "# Tasks\n- [ ] A | t1 | /d ^taaaa\n- [?] B | t2 | /d | waiting: Alex - x  \n- [ ] C"
     let out = assignTaskIDs(text, mint: minter(["taaaa", "tbbbb", "tcccc"]))!   // taaaa taken: skipped
-    #expect(out == "# Tasks\n- [ ] A | t1 | /d ^taaaa\n- [?] B | t2 | /d | waiting: Sam - x ^tbbbb\n- [ ] C ^tcccc")
+    #expect(out == "# Tasks\n- [ ] A | t1 | /d ^taaaa\n- [?] B | t2 | /d | waiting: Alex - x ^tbbbb\n- [ ] C ^tcccc")
     #expect(parseTasks(out).items[1].waiting?.what == "x")
     #expect(assignTaskIDs(out) == nil)   // nothing to do: no write, no reload loop
 }
@@ -61,9 +61,9 @@ private func minter(_ ids: [String]) -> () -> String {
 }
 
 @Test func lostTokenGetsPreviousIDBack() {
-    let before = parseTasks("- [ ] A | t ^t1111\n- [?] B | t | /d | waiting: Sam - q ^t2222").items
+    let before = parseTasks("- [ ] A | t ^t1111\n- [?] B | t | /d | waiting: Alex - q ^t2222").items
     // mgr rewrote B's waiting field and dropped the token.
-    let edited = "- [ ] A | t ^t1111\n- [?] B | t | /d | waiting: Sam - new q"
+    let edited = "- [ ] A | t ^t1111\n- [?] B | t | /d | waiting: Alex - new q"
     let out = assignTaskIDs(edited, previous: before, mint: { Issue.record("minted"); return "t9999" })!
     #expect(parseTasks(out).items[1].key == "t2222")
 }
@@ -103,7 +103,7 @@ private func minter(_ ids: [String]) -> () -> String {
 }
 
 @Test func messagesCarryTheID() {
-    let t = parseTasks("- [?] Fix | t | /d | waiting: Sam - q ^tk7q2").items[0]
+    let t = parseTasks("- [?] Fix | t | /d | waiting: Alex - q ^tk7q2").items[0]
     #expect(resumeMessage(t) == "[BOSS] RESUME task tk7q2: Fix")
     #expect(answerMessage(t, "go").hasPrefix("[BOSS] ANSWER task tk7q2 \"Fix\""))
 }
@@ -115,10 +115,10 @@ private func minter(_ ids: [String]) -> () -> String {
 }
 
 @Test func logHeadingTaggedWithID() {
-    let log = "## Question for Sam (task t1111)\nOld?\n## Question for Sam (task 2)\nLegacy?\n## Question for Sam (task ^t2222)\nNew?"
-    #expect(parseQuestion(log, user: "Sam", task: 5, key: "t1111")?.body == "Old?")
-    #expect(parseQuestion(log, user: "Sam", task: 5, key: "t2222")?.body == "New?")
-    #expect(parseQuestion(log, user: "Sam", task: 2, key: "t3333")?.body == "Legacy?")
+    let log = "## Question for Alex (task t1111)\nOld?\n## Question for Alex (task 2)\nLegacy?\n## Question for Alex (task ^t2222)\nNew?"
+    #expect(parseQuestion(log, user: "Alex", task: 5, key: "t1111")?.body == "Old?")
+    #expect(parseQuestion(log, user: "Alex", task: 5, key: "t2222")?.body == "New?")
+    #expect(parseQuestion(log, user: "Alex", task: 2, key: "t3333")?.body == "Legacy?")
 }
 
 @Test func cliTaskTakesIDOrNumber() throws {
@@ -149,13 +149,13 @@ private func minter(_ ids: [String]) -> () -> String {
 }
 
 @Test func taskDetailHelpers() {
-    let t = TaskItem(id: 1, status: .todo, title: "Banner in Outlook (goal 3)", team: nil,
-                     dir: "/x/addin - ask Kim first", waiting: nil, number: 4, key: "tk7q2")
-    #expect(startMessage(t) == "[BOSS] START task tk7q2: Banner in Outlook (goal 3)")
-    #expect(dirAndNote("/x/addin - ask Kim first") == ("/x/addin", "ask Kim first"))
-    #expect(dirAndNote("/x/addin") == ("/x/addin", nil))
-    let goals = "# Goals\n\n1. Push\n3. Outlook support\n13. Other\n"
-    #expect(taskGoal(t, goals: goals) == "3. Outlook support")
+    let t = TaskItem(id: 1, status: .todo, title: "Banner in dark mode (goal 3)", team: nil,
+                     dir: "/x/app - ask Kim first", waiting: nil, number: 4, key: "tk7q2")
+    #expect(startMessage(t) == "[BOSS] START task tk7q2: Banner in dark mode (goal 3)")
+    #expect(dirAndNote("/x/app - ask Kim first") == ("/x/app", "ask Kim first"))
+    #expect(dirAndNote("/x/app") == ("/x/app", nil))
+    let goals = "# Goals\n\n1. Push\n3. Dark mode\n13. Other\n"
+    #expect(taskGoal(t, goals: goals) == "3. Dark mode")
     let none = TaskItem(id: 1, status: .todo, title: "Goalkeeper 3", team: nil, dir: nil, waiting: nil, number: 1)
     #expect(taskGoal(none, goals: goals) == nil)
     let missing = TaskItem(id: 1, status: .todo, title: "x", team: nil, dir: "/d - Goal 9", waiting: nil, number: 1)
@@ -163,8 +163,8 @@ private func minter(_ ids: [String]) -> () -> String {
     let one = TaskItem(id: 1, status: .todo, title: "x goal 1", team: nil, dir: nil, waiting: nil, number: 1)
     #expect(taskGoal(one, goals: goals) == "1. Push")   // not "13."
     let jira = TaskItem(id: 1, status: .todo, title: "x", team: nil, dir: "/d - see goal 3", waiting: nil, number: 1)
-    #expect(taskGoal(jira, goals: goals) == "3. Outlook support")
-    #expect(taskGoal(t, goals: "1. Push\r\n   3. sub\r\n3. Outlook support\r\n") == "3. Outlook support")
+    #expect(taskGoal(jira, goals: goals) == "3. Dark mode")
+    #expect(taskGoal(t, goals: "1. Push\r\n   3. sub\r\n3. Dark mode\r\n") == "3. Dark mode")
 }
 
 @Test func sameTaskIgnoresCaseSpacingAndID() {

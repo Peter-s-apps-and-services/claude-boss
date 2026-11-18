@@ -3,8 +3,8 @@ import Testing
 @testable import BossCore
 
 @Test func projectsAreLabelledByFolderName() {
-    let labels = projectLabels(["/Users/p/Local Dev", "/Users/p/Local Dev/claude-boss"])
-    #expect(labels == ["/Users/p/Local Dev": "Local Dev", "/Users/p/Local Dev/claude-boss": "claude-boss"])
+    let labels = projectLabels(["/Users/sam/Local Dev", "/Users/sam/Local Dev/claude-boss"])
+    #expect(labels == ["/Users/sam/Local Dev": "Local Dev", "/Users/sam/Local Dev/claude-boss": "claude-boss"])
 }
 
 @Test func sameFolderNameInTwoPathsGetsItsParent() {

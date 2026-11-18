@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import BossCore
 
-/// FROM A PICTURE: the user drops or chooses an image, a one-shot `claude -p` (cheap model,
+/// FROM A PICTURE: Alex drops or chooses an image, a one-shot `claude -p` (cheap model,
 /// Read only, confined to a private temp dir holding a downscaled copy) suggests a light and a
 /// dark palette, BossCore checks and fixes contrast, and the suggestion is previewed live.
 @MainActor @Observable
@@ -184,7 +184,7 @@ final class PhotoPaletteModel {
         guard let image else { throw Self.fail("No picture.") }
         // The workspace's Taste folder if there is one (Home starter), else the vault's.
         let paths = BossApp.store.files.paths
-        // Never create one: a stray new Taste folder would hide the entry from the user.
+        // Never create one: a stray new Taste folder would hide the entry from Alex.
         guard let dir = [paths.root + "/Taste", paths.vault + "/Taste"].first(where: { FileManager.default.fileExists(atPath: $0) })
         else { throw Self.fail("No Taste folder found in the workspace or vault.") }
         let taste = URL(fileURLWithPath: dir)

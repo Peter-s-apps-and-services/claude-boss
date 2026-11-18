@@ -41,6 +41,7 @@ extension Store {
         q.taskTitle = task?.title
         q.taskID = task?.key
         if q.team == nil { q.team = task?.team }
+        if let f = q.followup { q.asked = askReplies[f] }   // unknown id: still pinned, with the note only
         asks.append(q)
         nextAsk += 1
         showQA = true
@@ -70,11 +71,12 @@ extension Store {
         if id == String(nextAnswer) { nextAnswer += 1 }
         answers = made.answers
         foldedAnswers.remove(id)   // ponytail: no auto-switch; mgr saves after every factual reply, TASKS would keep jumping
+        if let old = made.retired { foldedAnswers.remove(old) }
         persist()
-        reply.send(200, askBody(["id": id]))
+        reply.send(200, askBody(made.retired.map { ["id": id, "retired": $0] } ?? ["id": id]))
     }
 
-    /// × on a card (the user) or `boss answer --done` (manager).
+    /// × on a card (Alex) or `boss answer --done` (manager).
     func dismissAnswer(_ id: String) {
         answers.removeAll { $0.id == id }
         foldedAnswers.remove(id)
@@ -113,11 +115,13 @@ extension Store {
             p.picks[h.question] = [text]
             m.sendAsk(p)   // waits until every question of that call has an answer
             heldAsks[q.id] = nil
+            askReplies = keepReply(askReplies, id: q.id, reply: text)
             asks.removeAll { $0.id == q.id }
             persist()
             return true
         }
         guard typeToManager(askAnswerMessage(q, text)) else { return false }
+        askReplies = keepReply(askReplies, id: q.id, reply: text)
         asks.removeAll { $0.id == q.id }
         persist()
         return true
@@ -150,7 +154,7 @@ extension Store {
         persist()
     }
 
-    /// The user answered `team`'s NEEDS-HUMAN in its tile: the pinned questions about it are answered too.
+    /// Alex answered `team`'s NEEDS-HUMAN in its tile: the pinned questions about it are answered too.
     func closeAsks(team: String, answer: String) {
         let gone = asksClosed(byTeam: team, asks: asks, tasks: tasks.items)
         guard !gone.isEmpty else { return }

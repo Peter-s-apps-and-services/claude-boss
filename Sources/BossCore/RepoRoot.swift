@@ -4,7 +4,7 @@ import Foundation
 /// Reads git's own files (what `git rev-parse --git-common-dir` reads), no `git` process:
 /// a linked worktree's `.git` is a file "gitdir: <common>/worktrees/<n>", whose `commondir`
 /// points back at the common `.git`; its parent is the main worktree. Walks up like git does, but
-/// only a linked worktree claims a subfolder: a plain checkout above `dir` (~/Local Dev is one)
+/// only a linked worktree claims a subfolder: a plain checkout above `dir` (~/Code is one)
 /// would otherwise swallow every non-git project under it.
 /// A dir that no longer exists maps to a sibling `<repo>` only when `<repo>-<suffix>` is still
 /// listed in that repo's `.git/worktrees`; anything else keeps its own dir.

@@ -34,7 +34,7 @@ Transcripts are written by Claude Code to `~/.claude/projects` (or `~/.claude-pe
 
 ### Local hook server
 
-Claude Code hooks, the status line and the `boss` CLI reach the app through an HTTP server that binds to `127.0.0.1` only (loopback, local connections only), on a random port chosen at launch. Every request must carry a per-session token derived from a random per-launch key. It is not reachable from other machines. A second loopback server on `127.0.0.1:47555` serves `~/Downloads/claude-review` for live previews, without a token. See [SECURITY.md](SECURITY.md).
+Claude Code hooks, the status line and the `boss` CLI reach the app through an HTTP server that binds to `127.0.0.1` only (loopback, local connections only), on a random port chosen at launch. Every request must carry a per-session token derived from a random per-launch key. It is not reachable from other machines. A second loopback server on `127.0.0.1:47555` (Claude Boss Home: 47557) serves `~/Downloads/claude-review` for live previews, without a token. See [SECURITY.md](SECURITY.md).
 
 ### Optional features
 
@@ -54,7 +54,7 @@ All of these are off unless you turn them on.
 - **`~/.claude`** (Claude Boss) or **`~/.claude-personal`** (Claude Boss Home): session transcripts under `projects/` for the token counts in the leaderboard and for IMPORT SESSION; `skills/` and `plugins/installed_plugins.json` for the SKILLS tab; `statusline.sh` if you have one, which the app's status line passes through to.
 - **`~/Downloads/claude-review/`** and any other path a team lists for review, inside your home folder only, when you open REVIEW.
 - **`~/.claude/automation/email-watch/`**: status of the email-watch job and its queue, only when the module is installed.
-- **`~/Library/Logs/DiagnosticReports`**: Claude Boss crash reports, only when you export diagnostics.
+- **`~/Library/Logs/DiagnosticReports`**: Claude Boss crash reports, only when you send diagnostics.
 
 ## What the app stores
 
@@ -67,7 +67,7 @@ Under `~/Library/Application Support/ClaudeBoss/` (`ClaudeBoss-home/` for Claude
 - `session-settings.json`, `bin/boss`, `bin/boss-statusline`, `curlrc/` (folder 0700, one 0600 file per session holding only that session's token; cleared each launch).
 - `drops/`: images dragged into a tile as raw data (from a browser, Preview or a screenshot thumbnail), deleted at the next launch once older than a day.
 
-Colors and text size are in the app's UserDefaults. Help > Export Diagnostics writes a zip to `~/Downloads` with the log, `config.json`, `state.json`, crash reports and recent notices, with tokens and your user name redacted. It is not sent anywhere; you choose whether to share it.
+Colors and text size are in the app's UserDefaults. Help > Send Diagnostics (or `ClaudeBoss cli diag export`) writes a zip to `~/Downloads` with versions, a rebuilt app log (team names aliased, no paths or message text), settings as flags only and crash reports, and refuses to write it if a secret scan finds anything (see SUPPORT.md). It is not sent anywhere; you choose whether to share it.
 
 ## Deleting everything
 

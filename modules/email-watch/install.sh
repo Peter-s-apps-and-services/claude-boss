@@ -43,7 +43,7 @@ if [[ ! -f "$CONF" ]]; then
   fi
   # Values land in a sourced file and in the model prompt: allow only plain characters.
   [[ "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "invalid or missing --email" >&2; exit 1; }
-  # Any script (é, Hebrew) is fine; only what would break the quoted EW_NAME="..." line is refused.
+  # Any script (é, Greek) is fine; only what would break the quoted EW_NAME="..." line is refused.
   [[ -n "$NAME" && ${#NAME} -le 40 && "$NAME" != *[\"\$\`\\]* && "$NAME" != *$'\n'* ]] || { echo "invalid or missing --name (at most 40 characters, no quotes, \$, \` or \\)" >&2; exit 1; }
   [[ -z "$NTFY" || "$NTFY" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "invalid --ntfy topic" >&2; exit 1; }
   CLAUDE_BIN=$(command -v claude || echo "$HOME/.local/bin/claude")

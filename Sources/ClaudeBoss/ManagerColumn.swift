@@ -155,11 +155,11 @@ struct WaitingStrip: View {
     let paths: BossPaths
 
     var body: some View {
-        let isUserWaiting = task.waiting?.who.lowercased() == paths.user.lowercased()
+        let alex = task.waiting?.who.lowercased() == paths.user.lowercased()
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(waitingText(task)).font(Theme.mono(10, isUserWaiting ? .heavy : .regular))
-                    .foregroundStyle(isUserWaiting ? Theme.accent : Theme.mute).lineLimit(1)
+                Text(waitingText(task)).font(Theme.mono(10, alex ? .heavy : .regular))
+                    .foregroundStyle(alex ? Theme.accent : Theme.mute).lineLimit(1)
                     .help(waitingText(task))
                 Spacer(minLength: 0)
                 switch catalog.sendStatus(task) {
@@ -209,7 +209,7 @@ struct PanelSwitch: View {
 }
 
 /// The Q&A tab: QUESTIONS (red, `boss ask`, click to answer) | ANSWERS (green, `boss answer`,
-/// kept until the user dismisses them) sub-tabs, styled like the TASKS filters. One list at a
+/// kept until Alex dismisses them) sub-tabs, styled like the TASKS filters. One list at a
 /// time; every item is its own bordered card with a colored stripe and a gap between cards.
 struct QAPanel: View {
     let store: Store
@@ -348,7 +348,7 @@ struct AnswerCard: View {
 }
 
 /// A URL in an answer: opens in the browser on click, COPY puts it on the clipboard.
-private struct LinkRow: View {
+struct LinkRow: View {
     let link: String
 
     var body: some View {
@@ -375,7 +375,7 @@ private struct LinkRow: View {
     }
 }
 
-/// App messages held behind the user's draft for a while (the courier could not stash it).
+/// App messages held behind Alex's draft for a while (the courier could not stash it).
 /// Click: what is held, why, and DELIVER NOW.
 private struct WaitingBadge: View {
     let session: Session

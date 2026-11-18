@@ -34,12 +34,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { BossApp.store.startDiagnostics() }
+        NSSetUncaughtExceptionHandler { e in Log.error(Diagnostics.event("exception", ["type": e.name.rawValue])) }
         // Needed when run as a bare SwiftPM executable; harmless inside the .app bundle.
         DropBox.cleanup()
         // A background test instance is an accessory app: no Dock icon, no bounce.
         NSApp.setActivationPolicy(launchInBackground ? .accessory : .regular)
         if launchInBackground {
-            // Test instance (scripts/test-instance.sh): never take focus or cover the user's front app.
+            // Test instance (scripts/test-instance.sh): never take focus or cover Alex's front app.
             // One level below normal, so no window (sheets ride on their parent) can rise above his;
             // re-applied on every update, since SwiftUI creates windows after launch.
             // ponytail: walks NSApp.windows per event-loop update; test instances only.
@@ -95,7 +96,7 @@ struct BossApp: App {
         .commands { BossCommands() }
         .commands {
             CommandGroup(after: .help) {
-                Button("Export Diagnostics…") { BossApp.store.exportDiagnostics() }
+                Button("Send Diagnostics…") { BossApp.store.exportDiagnostics() }
             }
         }
     }

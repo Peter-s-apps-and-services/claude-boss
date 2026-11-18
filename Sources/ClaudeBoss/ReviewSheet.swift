@@ -75,7 +75,13 @@ extension Catalog {
         open = .review
     }
 
+    /// After `boss review skip` changed a log: the open REVIEW sheet shows the new state.
+    func reloadOpenReview(changed: Set<String>) {
+        if open == .review || open == .reviewDoc, changed.contains(reviewPath), let t = reviewItem, let p = paths { reloadReview(t, p) }
+    }
+
     private func reloadReview(_ task: TaskItem, _ paths: BossPaths) {
+        reviewSelected = []
         if case .text(let path, let text) = loadTaskLog(task, paths) {
             reviewPath = path
             reviewItems = parseReview(text, user: paths.user, home: realHome)
@@ -151,6 +157,25 @@ extension Catalog {
     }
 }
 
+extension Catalog {
+    /// SKIP (the selected waiting rows to `[-]`) or UNSKIP (back to `[ ]`): one in-place write, all or none.
+    func skipReview(_ items: [ReviewItem], skip: Bool) {
+        guard !items.isEmpty, let task = reviewItem, let paths, reviewPath.hasPrefix(paths.logs + "/") else { return }
+        do {
+            guard try rewriteInPlace(reviewPath, { markSkipped($0, items, skip: skip) }) else {
+                reviewError = String(localized: "log changed on disk; list reloaded, try again")
+                reloadReview(task, paths)
+                return
+            }
+            reviewError = ""
+        } catch {
+            reviewError = String(localized: "save failed: \(error.localizedDescription)")
+        }
+        reloadReview(task, paths)
+        BossApp.store.scanReviews()
+    }
+}
+
 /// REVIEW on a task: documents the team left for the user. Click an item to open it.
 struct ReviewSheet: View {
     let catalog: Catalog
@@ -170,8 +195,14 @@ struct ReviewSheet: View {
                         Text("Nothing to open under \"## For \(catalog.paths?.user ?? "you") to review\".")
                             .font(Theme.mono(12)).foregroundStyle(Theme.mute).padding(10)
                     }
-                    // Waiting first, reviewed after: the sheet is a to-do list.
-                    ForEach(waiting + openable.filter(\.reviewed)) { item in
+                    if waiting.count > 1 {
+                        let all = waiting.allSatisfy { catalog.reviewSelected.contains($0.line) }
+                        Toggle("select all waiting (\(waiting.count))", isOn: Binding(get: { all }, set: {
+                            catalog.reviewSelected = $0 ? Set(waiting.map(\.line)) : []
+                        })).toggleStyle(BoxToggleStyle()).font(Theme.mono(10)).padding(.horizontal, 10).padding(.bottom, 4)
+                    }
+                    // Waiting first, reviewed after, skipped last: the sheet is a to-do list.
+                    ForEach(waiting + openable.filter { $0.reviewed && !$0.skipped } + openable.filter(\.skipped)) { item in
                         ReviewRow(item: item, catalog: catalog)
                     }
                     if !hidden.isEmpty {
@@ -197,6 +228,10 @@ struct ReviewSheet: View {
                 if let p = catalog.paths {
                     BlockButton(title: "OPEN LOG") { catalog.showLog(task, paths: p) }.frame(width: 80)
                 }
+                let picked = waiting.filter { catalog.reviewSelected.contains($0.line) }
+                BlockButton(title: picked.isEmpty ? "SKIP" : "SKIP \(picked.count)") { catalog.skipReview(picked, skip: true) }.frame(width: 80)
+                    .disabled(picked.isEmpty)
+                    .help("Take the selected items out of REVIEW without marking them reviewed")
                 BlockButton(title: "OPEN ALL") { waiting.forEach(catalog.openReview) }.frame(width: 80)
                     .disabled(waiting.isEmpty)
                 BlockButton(title: "CLOSE", filled: true) { catalog.open = nil }.frame(width: 80)
@@ -217,6 +252,15 @@ private struct ReviewRow: View {
         let target = reviewTarget(item.path, home: realHome)
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
+                if !item.reviewed, case .open = target {
+                    Toggle(isOn: Binding(get: { catalog.reviewSelected.contains(item.line) }, set: {
+                        if $0 { catalog.reviewSelected.insert(item.line) } else { catalog.reviewSelected.remove(item.line) }
+                    })) { EmptyView() }
+                    .toggleStyle(BoxToggleStyle()).help("Select for SKIP")
+                    .accessibilityLabel("Select \((item.path as NSString).lastPathComponent) for skip")
+                } else {
+                    Color.clear.frame(width: 20, height: 1)   // the select column's width: thumbnails stay aligned
+                }
                 Button { catalog.showReviewItem(item) } label: {
                     HStack(alignment: .top, spacing: 10) {
                         thumbnail(target).frame(width: 64, height: 64)
@@ -237,10 +281,16 @@ private struct ReviewRow: View {
                 .buttonStyle(.plain).help(item.path)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Open \((item.path as NSString).lastPathComponent)")
-                .accessibilityValue([item.note, status(target), item.reviewed ? String(localized: "reviewed") : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+                .accessibilityValue([item.note, status(target), item.skipped ? String(localized: "skipped") : item.reviewed ? String(localized: "reviewed") : ""].filter { !$0.isEmpty }.joined(separator: ", "))
                 VStack(alignment: .trailing, spacing: 6) {
-                    Toggle("reviewed", isOn: Binding(get: { item.reviewed }, set: { if $0 { catalog.markReviewed(item) } }))
-                        .toggleStyle(BoxToggleStyle()).font(Theme.mono(10)).disabled(item.reviewed)
+                    if item.skipped {
+                        Text("skipped").font(Theme.mono(10, .bold))
+                        BlockButton(title: "UNSKIP") { catalog.skipReview([item], skip: false) }.frame(width: 70)
+                            .help("Put it back in REVIEW")
+                    } else {
+                        Toggle("reviewed", isOn: Binding(get: { item.reviewed }, set: { if $0 { catalog.markReviewed(item) } }))
+                            .toggleStyle(BoxToggleStyle()).font(Theme.mono(10)).disabled(item.reviewed)
+                    }
                     let n = catalog.reviewComments[item.path]?.count ?? 0
                     BlockButton(title: catalog.commentRow == item.line ? "▾ NOTE" : (n > 0 ? "NOTE \(n)" : "NOTE")) {
                         if catalog.commentRow != item.line { catalog.commentDraft = "" }
@@ -252,6 +302,7 @@ private struct ReviewRow: View {
             }
             .padding(10)
             .opacity(item.reviewed ? 0.5 : 1)
+            .background(catalog.reviewSelected.contains(item.line) ? Theme.ink.opacity(0.08) : Color.clear)
             if catalog.commentRow == item.line {
                 CommentBox(item: item, catalog: catalog).padding(.horizontal, 10).padding(.bottom, 10)
             }
@@ -310,7 +361,7 @@ struct ReviewDocSheet: View {
         let target = reviewTarget(item.path, home: realHome)
         let resolved: String? = { if case .open(let p) = target { return p }; return nil }()
         VStack(spacing: 0) {
-            Header(verbatim: (item.path as NSString).lastPathComponent, trailing: current.reviewed ? String(localized: "REVIEWED") : "")
+            Header(verbatim: (item.path as NSString).lastPathComponent, trailing: current.skipped ? String(localized: "SKIPPED") : current.reviewed ? String(localized: "REVIEWED") : "")
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if !item.note.isEmpty {
@@ -344,7 +395,7 @@ struct ReviewDocSheet: View {
                 BlockButton(title: "◂ REVIEW") { catalog.open = .review }.frame(width: 90)
                     .accessibilityLabel("Back to review list")
                 BlockButton(title: "OPEN IN APP") { catalog.openReview(item) }.frame(width: 100)
-                BlockButton(title: current.reviewed ? "REVIEWED" : "MARK REVIEWED") {
+                BlockButton(title: current.skipped ? "SKIPPED" : current.reviewed ? "REVIEWED" : "MARK REVIEWED") {
                     catalog.markReviewed(current)
                 }.frame(width: 120).disabled(current.reviewed)
                 BlockButton(title: "CLOSE", filled: true) { catalog.open = nil }.frame(width: 80)

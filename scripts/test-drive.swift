@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Drives a background test instance (scripts/test-instance.sh) without taking focus from the user's front app.
+// Drives a background test instance (scripts/test-instance.sh) without taking focus from Alex's front app.
 //   swift scripts/test-drive.swift wid  <pid>              window id of the app's main window
 //   swift scripts/test-drive.swift shot <pid> <out.png>    screenshot of that window, even behind other windows
 //   swift scripts/test-drive.swift type <pid> <text>       types text into the app's focused view

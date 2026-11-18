@@ -15,7 +15,7 @@ DENIED = re.compile(r"Permission (to use \S+|for this (action|command)) (has bee
                     r"|doesn't want to proceed with this tool use|requested permissions to use \S+|^<tool_use_error>Blocked")
 LOGIN = re.compile(r"token (has )?expired|invalid_grant|re-?authenticate|please run /login|not logged in"
                    r"|401 unauthorized|auth(entication)? required", re.I)
-# The user's own typed words that push back on what a session did.
+# Alex's own typed words that push back on what a session did.
 CORRECTION = re.compile(r"^(no|nope|wrong|stop|don'?t|undo|revert)\b|\b(not what i|i said|i told you|why did you)\b", re.I)
 ANSWER = re.compile(r"^\[BOSS\] ANSWER [^:]*:\s*")   # the user's answers arrive as app messages
 SKILLNOTE = re.compile(r"skill review|would have helped|new skill|re-?enable|deserves a skill|missing skill", re.I)

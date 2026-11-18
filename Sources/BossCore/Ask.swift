@@ -1,7 +1,7 @@
 import Foundation
 
 /// `boss ask`: a question from the manager pinned under Q&A > QUESTIONS until
-/// The user answers it, the manager clears it, or the task it is linked to is answered.
+/// Alex answers it, the manager clears it, or the task it is linked to is answered.
 public struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let question: String
@@ -14,6 +14,12 @@ public struct OpenQuestion: Codable, Equatable, Identifiable, Sendable {
     public var team: String?
     /// The task's permanent ID (Tasks.md ` ^tXXXX`), set when pinned; older pins get it from `migrateAskLinks`.
     public var taskID: String?
+    /// `--followup <id>`: the earlier question this one re-asks after Alex answered it with a question.
+    public var followup: String?
+    /// Alex's reply to that earlier question (nil when the app no longer knew it), shown as "You asked".
+    public var asked: String?
+    /// `--note`: the manager's answer to Alex's question, shown as "Answer" above this question.
+    public var note: String?
     public init(id: String, question: String, options: [String], task: Int?, taskTitle: String? = nil, team: String? = nil) {
         self.id = id; self.question = question; self.options = options; self.task = task; self.taskTitle = taskTitle
         self.team = team
@@ -41,6 +47,10 @@ public struct AskRequest: Codable, Sendable {
     public var fromQueue: Int?
     /// `--later <n>`: re-pin line n after a Later answer (`--from-queue` skips lines the app already pinned).
     public var again: Bool?
+    /// `--followup <id>`: re-asks question <id>, which Alex answered with a question of his own.
+    public var followup: String?
+    /// `--note`: the manager's answer to Alex's question (with `--followup`).
+    public var note: String?
     public init(question: String? = nil, options: [String]? = nil, task: Int? = nil, team: String? = nil, done: String? = nil) {
         self.question = question; self.options = options; self.task = task; self.team = team; self.done = done
     }
@@ -51,6 +61,17 @@ public let askMaxOpen = 20
 /// Email pins (queue pump, `--from-queue`) stop here, so the last slots stay free for mgr and teams.
 public let askMaxOpenEmail = 15
 public let askMaxOptions = 8
+/// Answered pins whose reply is kept for `--followup` (oldest dropped first).
+public let askMaxReplies = 20
+
+/// `replies` with Alex's reply to Q`id` added, keeping the newest `askMaxReplies` (ids count up).
+public func keepReply(_ replies: [String: String], id: String, reply: String) -> [String: String] {
+    var r = replies
+    r[id] = String(reply.prefix(askMaxQuestion))
+    let old = r.keys.sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }.dropLast(askMaxReplies)
+    for k in old { r[k] = nil }
+    return r
+}
 
 /// `"a | b|c"` -> ["a", "b", "c"]; empty pieces dropped.
 public func parseAskOptions(_ s: String) -> [String] {
@@ -79,7 +100,14 @@ public func newQuestion(_ r: AskRequest, id: String, open: Int, limit: Int = ask
     guard options.count <= askMaxOptions else { return (nil, "at most \(askMaxOptions) options") }
     if let t = r.task, t < 1 { return (nil, "task must be a Tasks.md number (1 or more)") }
     let team = r.team?.trimmingCharacters(in: .whitespaces)
-    return (OpenQuestion(id: id, question: text, options: options, task: r.task, team: team?.isEmpty == false ? team : nil), nil)
+    var q = OpenQuestion(id: id, question: text, options: options, task: r.task, team: team?.isEmpty == false ? team : nil)
+    let note = r.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard (note?.count ?? 0) <= askMaxQuestion else { return (nil, "note longer than \(askMaxQuestion) chars") }
+    if let f = r.followup?.trimmingCharacters(in: CharacterSet(charactersIn: " Qq#:")), !f.isEmpty {
+        q.followup = f
+        q.note = note?.isEmpty == false ? note : nil
+    } else if note?.isEmpty == false { return (nil, "--note needs --followup") }
+    return (q, nil)
 }
 
 /// Legacy pins (position only) get the ID of the task they meant: the one with their title, else
@@ -104,13 +132,17 @@ public func pinnedTasks(_ asks: [OpenQuestion]) -> [TaskItem] {
     }
 }
 
-/// Typed into the manager when the user answers `q` in the app. Carries the question (trimmed),
+/// Typed into the manager when Alex answers `q` in the app. Carries the question (trimmed),
 /// because a question can outlive the manager session that asked it.
 public func askAnswerMessage(_ q: OpenQuestion, _ text: String) -> String {
     var asked = typedAnswer(q.question) ?? ""
     if asked.count > 200 { asked = String(asked.prefix(200)) + "…" }
     let task = q.taskRef.map { ", task \($0)" } ?? ""
-    return "[BOSS] ANSWER Q\(q.id) (\"\(asked)\"\(task)): \(typedAnswer(text) ?? "")"
+    let reply = typedAnswer(text) ?? ""
+    // Not on email pins: there a "?" is usually text for the reply to the sender.
+    let hint = reply.hasSuffix("?") && !q.question.hasPrefix("[mail ")
+        ? " (ends in ?: if it is a question for you, answer it, then re-pin with boss ask --question \"...\" --followup \(q.id) --note '<your answer>')" : ""
+    return "[BOSS] ANSWER Q\(q.id) (\"\(asked)\"\(task)): \(reply)\(hint)"
 }
 
 /// Questions an answer in `team`'s tile closes: linked to that team, or to a task that team runs.
@@ -119,7 +151,7 @@ public func asksClosed(byTeam team: String, asks: [OpenQuestion], tasks: [TaskIt
     return asks.filter { q in q.team == team || theirs.contains { q.isLinked(to: $0) } }
 }
 
-/// Typed into the manager when a pinned question closes because the user answered in the team's tile.
+/// Typed into the manager when a pinned question closes because Alex answered in the team's tile.
 public func askClosedInTileMessage(_ q: OpenQuestion, team: String, answer: String) -> String {
     var a = typedAnswer(answer) ?? ""
     if a.count > 300 { a = String(a.prefix(300)) + "…" }
@@ -131,7 +163,7 @@ public func askClosedTaskMessage(_ q: OpenQuestion, task: TaskItem) -> String {
     "[BOSS] Q\(q.id) closed: task \(task.ref) \"\(typedAnswer(task.title) ?? "")\" left [?]"
 }
 
-/// A prompt the user typed into a team tile, as opposed to app or manager text typed there.
+/// A prompt Alex typed into a team tile, as opposed to app or manager text typed there.
 public func isUserPrompt(_ prompt: String?) -> Bool {
     guard let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return false }
     // ponytail: prefix heuristic; app lines start [BOSS] or /, wrapped peer messages start <.
@@ -159,7 +191,7 @@ public func askPrompts(_ input: JSONValue?) -> [AskPrompt] {
     }
 }
 
-/// The tool input with the user's answers added: Claude Code then skips its terminal selector
+/// The tool input with Alex's answers added: Claude Code then skips its terminal selector
 /// and hands the model "question → answer" (checked against Claude Code 2.x).
 public func askAnswered(_ input: JSONValue, _ answers: [String: String]) -> JSONValue {
     guard case .object(var o) = input else { return input }

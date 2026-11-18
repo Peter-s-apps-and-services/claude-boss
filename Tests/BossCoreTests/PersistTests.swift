@@ -143,10 +143,10 @@ func corruptStateIsMovedAsideWithANotice(_ text: String) throws {
 }
 
 @Test func blockedDirsNeverCrash() {
-    let c = UserConfig(name: "Ana", workspace: "/w", projectsDir: "/p", blockedDirs: ["", "  ", "Documents/Personal", "~/x"])
+    let c = UserConfig(name: "Ana", workspace: "/w", projectsDir: "/p", blockedDirs: ["", "  ", "Documents/Private", "~/x"])
         .normalized(home: "/Users/ana")
-    #expect(c.blockedDirs == ["/Users/ana/Documents/Personal", "/Users/ana/x"])
-    #expect(isForbiddenDir("/Users/ana/Documents/Personal/p", blocked: c.blockedDirs))
+    #expect(c.blockedDirs == ["/Users/ana/Documents/Private", "/Users/ana/x"])
+    #expect(isForbiddenDir("/Users/ana/Documents/Private/p", blocked: c.blockedDirs))
     // An entry that slips past normalizing fails closed instead of trapping.
     #expect(isForbiddenDir("/anywhere", blocked: ["relative"]))
 }
@@ -196,7 +196,7 @@ func corruptStateIsMovedAsideWithANotice(_ text: String) throws {
     let f = try stateFile(Data("{}".utf8))
     #expect(f.load().state.teamCarried.isEmpty)   // older files have no key
     var s = SavedState()
-    s.teamCarried = ["sid-1": ["[BOSS] REVIEW COMMENT from Sam on /x.md: redo"]]
+    s.teamCarried = ["sid-1": ["[BOSS] REVIEW COMMENT from Alex on /x.md: redo"]]
     try f.save(s)
     let back = f.load().state
     #expect(back.teamCarried == s.teamCarried)

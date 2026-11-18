@@ -42,7 +42,7 @@ The script prints to stderr the manager `mgr-test-<id>` (`<id>` = `$BOSS_TEST_ID
 the preview URL (its own free port, not 47556). Launch with `BOSS_TEST_ID=<team>` for a readable manager name.
 Parallel instances share none of these. Team names in a tagged instance fit in **14 chars** (24 with the prefix):
 a longer `boss spawn --name` fails with "invalid team name ... at most 14 chars for the team name".
-With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, tiles `test-<team>`, preview port 47556.
+With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, tiles `test-<team>`, preview port 47556 (Home test instance: `homemgr-test`, `home-test-<team>`, 47558).
 
 ## 4. Drive
 `swift scripts/test-drive.swift act <S> <action> [key=value ...]` writes a JSON request into
@@ -54,6 +54,8 @@ With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, ti
 | action | does |
 |---|---|
 | `log task=<t0001 \| position \| title>` | opens the task's LOG sheet (TASK detail sheet when it has no team log) |
+| `review task=<...>` / `review-pick line=<n>` / `review-skip` / `review-unskip line=<n>` | REVIEW sheet: open it, toggle a row's select square (n = 1-based log line), SKIP n, UNSKIP |
+| `ask-pin question=<q> [options=a\|b] [followup=<id> note=<text>]` / `ask id=<n> [text=<answer> [send=1]]` | pins a Q&A question as `boss ask` would (answers its id); opens its sheet, fills the answer, send=1 presses SEND (typed to the test manager; 409 when not sent) |
 | `task-start task=<...>` | presses the TASK sheet's START (the test manager then spawns a real team: keep tasks harmless); 409 while the task's tile runs |
 | `hover tile=<session name>` (test sessions carry a test prefix) | shows the tile title's plan popover (needs a `## Plan` in its log) |
 | `click tile=<name>` | clicks the tile's title: pins the plan popover (or expands a tile without a plan) |
@@ -64,6 +66,7 @@ With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, ti
 | `expand tile=<name>` / `collapse` | expands / collapses a tile |
 | `sheet viewer=SKILLS\|RULES\|MCPS\|CHANGELOG [filter=all\|on\|off]` | opens that manager-column sheet (filter: SKILLS only) |
 | `settings` | opens the SETTINGS sheet (then `shot`, `close`) |
+| `diag` | Help > Send Diagnostics: writes the zip to `$S/home/Downloads` (then unzip it and check) |
 | `close` | closes any open sheet |
 | `shot path=<out.png>` | PNG of the window, including an open sheet and popover |
 | `window width=<px>` | the main window's width (clamped to its 1100 minimum and the screen; not saved), e.g. to show a layout the minimum hides |
@@ -91,7 +94,8 @@ blank: read text with `/api/peek`), and `/api/action {"action":"type",...}` + `/
 Look at every PNG you take (Read it) before calling it proof. For measured layout (heights, wrapping, fit), render at TEXT 12 and 18 (`text size=`), and at a narrow and a wide tile.
 
 Folder trust: `test-instance.sh` pre-trusts `$S` in `~/.claude-boss-test/.claude.json`, so the manager and
-teams under `$S` start without Claude Code's folder-trust prompt. If one still shows it (dir outside `$S`, or no
+teams under `$S` start without Claude Code's folder-trust prompt (`--no-pretrust` skips that, to test
+the trust dialog itself). If one still shows it (dir outside `$S`, or no
 account file yet), answer it: `act <S> type name=mgr-test-<id> text=$'\e[B'`, then `act <S> type name=mgr-test-<id> text='\r'`; check with `peek`.
 A live tile to test on: `scripts/act spawn team=demo` (idle in ~30 s; more tiles: `spawn team=t1 dir=$S/projects/demo`, ...).
 

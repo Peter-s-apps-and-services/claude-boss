@@ -20,7 +20,7 @@ final class ThemeStore {
         }
     }
     var sheetOpen = false
-    /// Presets the user saved from a picture suggestion. Same name replaces.
+    /// Presets Alex saved from a picture suggestion. Same name replaces.
     var custom: [NamedPalette] = UserDefaults.standard.data(forKey: "customPalettes").map(NamedPalette.decodeList) ?? [] {
         didSet { UserDefaults.standard.set(NamedPalette.encodeList(custom), forKey: "customPalettes") }
     }

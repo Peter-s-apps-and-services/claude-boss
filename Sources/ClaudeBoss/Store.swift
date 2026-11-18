@@ -13,7 +13,7 @@ final class Store {
     var teams: [Session] = [] { didSet { applyFonts() } }
     var tasks = TaskParse()
     var filter: TaskFilter = .all
-    /// Unchecked "For <user> to review" items per team, from the team logs (Store+Review).
+    /// Unchecked "For Alex to review" items per team, from the team logs (Store+Review).
     var unreviewed: [String: ReviewCount] = [:]
     /// Each live team's `## Plan` checklist, by session name (absent: no plan yet, no bar).
     var plans: [String: PlanProgress] = [:]
@@ -119,11 +119,13 @@ final class Store {
     @ObservationIgnored var autoRetried = Set<String>()
     /// START ANYWAY: the user overrode a blocking check (it can be wrong); START works again.
     var checksOverridden = false
-    /// `boss ask-run` requests waiting for the user's click; the first one is on screen.
+    /// `boss ask-run` requests waiting for Alex's click; the first one is on screen.
     var runQueue: [PendingRun] = []
-    /// `boss ask` questions waiting for the user (Q&A tab, QUESTIONS); kept in state.json.
+    /// `boss ask` questions waiting for Alex (Q&A tab, QUESTIONS); kept in state.json.
     var asks: [OpenQuestion] = [] { didSet { if asks.isEmpty { qaPick = nil } } }   // none open: back to ANSWERS
     @ObservationIgnored var nextAsk = 1
+    /// Alex's replies to the last answered pins (`boss ask --followup` shows them as "You asked").
+    @ObservationIgnored var askReplies: [String: String] = [:]
     /// Email-watch queue.jsonl lines already pinned; nil until the first pump on this build.
     @ObservationIgnored var queuePinned: Int?
     /// Q&A pins made from the manager's held AskUserQuestion: pin id → that request and question.
@@ -133,7 +135,7 @@ final class Store {
     @ObservationIgnored var nextAnswer = 1
     /// Bottom of the manager column: the task list or the Q&A tab.
     var showQA = false
-    /// Q&A sub-tab the user clicked; nil = QUESTIONS while any are open, else ANSWERS.
+    /// Q&A sub-tab Alex clicked; nil = QUESTIONS while any are open, else ANSWERS.
     var qaPick: Bool?
     var qaAnswersTab: Bool { qaPick ?? asks.isEmpty }
     /// Answer cards folded to their question line.
@@ -222,7 +224,7 @@ final class Store {
     private func startPreview() {
         let root = (files.paths.reviewHome as NSString).expandingTildeInPath + "/Downloads/" + reviewDirName
         try? FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
-        preview = PreviewServer(root: root, port: files.paths.previewPort)
+        preview = PreviewServer(root: root, port: files.paths.previewPort, tasks: files.paths.tasks)
         preview?.start()
     }
 
@@ -307,7 +309,8 @@ final class Store {
         let safe = choice == .safe || (choice == .ask && askSafeMode(saved))
         // Open questions outlive days and FINISH: only an answer or `boss ask --done` clears them.
         asks = saved.asks
-        nextAsk = max(saved.nextAsk, (asks.compactMap { Int($0.id) }.max() ?? 0) + 1)
+        askReplies = saved.askReplies
+        nextAsk = max(saved.nextAsk, ((asks.map(\.id) + saved.askReplies.keys).compactMap { Int($0) }.max() ?? 0) + 1)
         answers = saved.answers
         queuePinned = saved.queuePinned
         showQA = !asks.isEmpty   // open questions waiting: show them first
@@ -416,6 +419,9 @@ final class Store {
             if self?.autoModeRefused(dead) == true { return }
             if dead.isManager { self?.managerExited(dead) }
         }
+        // Only a blocked trust report: a clear (also sent as the process exits) waits for the
+        // stuck check's poll, by when an exit has marked the tile exited, never "answered".
+        s.onProgramStatus = { [weak self] who in if who.trustBlocked { self?.handleTrust(who) } }
         s.onAnswered = { [weak self] who, text in
             if !who.isManager { self?.closeAsks(team: who.spec.name, answer: text) }
         }
@@ -434,14 +440,16 @@ final class Store {
         let system = s.isManager ? managerPrompt(paths)
                                  : teamPrompt(name: s.spec.name, task: s.spec.task, paths)
         let args = claudeArgs(s.spec, resume: resume, settingsPath: files.settings.path,
-                              systemPrompt: system, vaultDir: files.paths.root, initialPrompt: prompt,
+                              systemPrompt: system, initialPrompt: prompt,
                               remoteControl: remote && s.isManager, remoteName: appEdition.remoteSessionName,
                               permissionMode: permissionMode, pluginDir: files.paths.pluginDir)
         let env: [String]
         do { env = try sessionEnv(s.spec) } catch {
             notices.post(String(localized: "Could not start \(s.spec.name): \(error.localizedDescription)"), level: .warning, now: Date())
+            Log.error(Diagnostics.event("start-failed", ["team": s.spec.name]))
             return
         }
+        Log.info(Diagnostics.event("spawn", ["team": s.spec.name, "type": resume ? "resume" : requested ? "fresh-relaunch" : "new"]))
         s.launch(args: args, env: env, resumed: prompt == nil)   // no prompt = no hook will fire: idle, not "stuck"
         // Only processes under this one may call the `boss` API (Q16); a relaunch moves it.
         if s.isManager { server?.setManagerRoot(s.terminal.process.shellPid) }
@@ -493,7 +501,7 @@ final class Store {
     }
 
     /// Crossing midnight with the app open: today's SPEND and session list start over.
-    /// (No automatic fresh day at midnight: the user presses START in the morning.)
+    /// (No automatic fresh day at midnight: Alex presses START in the morning.)
     private func checkMidnight() {
         let today = Store.dayKey()
         guard today != currentDay else { return }
@@ -516,39 +524,46 @@ final class Store {
         FileManager.default.fileExists(atPath: "\(files.claudeHome.path)/projects/\(transcriptDirName(for: spec.dir))/\(spec.sessionID).jsonl")
     }
 
-    /// Claude Code's first-use "trust this folder?" prompt. With auto-trust (opt-in in setup)
-    /// the app answers yes; spawns are already restricted away from forbidden folders.
-    /// Without it the tile turns red until the user answers in its terminal.
+    /// Claude Code's first-use "trust this folder?" prompt, known from its OSC 7501 report
+    /// (Session.trustBlocked; screen text only on versions that send none). With auto-trust (opt-in in setup) the app
+    /// answers yes once per launch; spawns are already restricted away from forbidden folders.
+    /// Only before the first hook: then it is Boss's own launch, never a later /cd prompt.
+    /// Without auto-trust, or still blocked 15 s after the answer, the tile turns red for the user.
     private func handleTrust(_ s: Session) {
         // A dead tile keeps awaitingTrust and its last frame: never revive it to .starting.
-        guard s.isAlive, Date().timeIntervalSince(s.startedAt) > 2 else { return }
+        guard s.isAlive, !s.sawHook, s.state == .starting || s.awaitingTrust else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        // Long snapshot only while a dialog is up. 400 rows: under 6 columns the dialog wraps
-        // past 80 rows and its "Quick safety check" heading would fall out of an 80-row read.
-        let live = s.liveScreen()
-        let onScreen = showsDialog(live) && isTrustPrompt(s.screenText(region: .history(maximumScrollbackRows: 400), limit: 400), visible: live)
-        switch trustStep(autoTrust: files.config.autoTrust, onScreen: onScreen, awaiting: s.awaitingTrust,
+        // 400 rows: under 6 columns the dialog wraps past 80 rows (screen fallback, see trustDialogOpen).
+        let open = trustDialogOpen(reported: s.trustReported, blocked: s.trustBlocked,
+                                   startedAgo: Date().timeIntervalSince(s.startedAt)) {
+            isTrustPrompt(s.screenText(region: .history(maximumScrollbackRows: 400), limit: 400), visible: s.liveScreen())
+        }
+        switch trustStep(autoTrust: files.config.autoTrust, onScreen: open, awaiting: s.awaitingTrust,
                           answeredAgo: s.trustAnsweredAt.map { now - $0 }) {
         case .none: return
         case .askUser:
             Log.info("trust prompt in \(s.spec.dir): waiting for the user")
+            Log.info(Diagnostics.event("prompt", ["team": s.spec.name, "type": "trust", "result": "waiting-user"]))
             s.awaitingTrust = true
             s.state = .needsYou("Trust this folder? Answer in its terminal (SETTINGS can auto-trust)")
         case .answered:
             Log.info("trust prompt answered in \(s.spec.dir)")
+            Log.info(Diagnostics.event("prompt", ["team": s.spec.name, "type": "trust", "result": "answered"]))
             s.awaitingTrust = false
             s.state = .starting
             s.startedAt = Date()
             resendBriefIfDropped(s)
         case .answer:
             // Red tile: a human may have moved the cursor, so read it; unreadable stays red.
-            guard let keys = trustKeys(visible: live, awaiting: s.awaitingTrust) else { return }
+            guard let keys = trustKeys(visible: s.liveScreen(), awaiting: s.awaitingTrust) else { return }
             Log.info("auto-trusting \(s.spec.dir)")
-            s.trustAnsweredAt = now   // once per session: a second arrow down wraps to "No, exit"
+            Log.info(Diagnostics.event("prompt", ["team": s.spec.name, "type": "trust", "result": "auto-answered"]))
+            s.trustAnsweredAt = now   // once: a second arrow down wraps to "No, exit"
             s.awaitingTrust = false   // auto-trust switched on while the tile was red
             s.state = .starting
+            // From 0.4 s: Claude Code ignores keys in the first ~150 ms after it draws the dialog.
             for (i, k) in keys.enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3 * Double(i)) { s.write(k) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 * Double(i + 1)) { s.write(k) }
             }
             s.startedAt = Date()   // restart the stuck clock so it is not flagged meanwhile
             resendBriefIfDropped(s)
@@ -567,7 +582,7 @@ final class Store {
             // A dialog is up (a lost trust answer, an MCP approval): Return would confirm its default.
             // Look again; type only after two dialog-free checks, so a kept prompt's hook lands first.
             // ponytail: ~2 min of re-checks, then the tile's "Stuck at startup" red is the fallback.
-            let dialog = showsDialog(s.liveScreen())
+            let dialog = showsDialog(s.liveScreen()) || s.dialogBlocked
             guard !dialog, clear else {
                 if tries > 0 { self.resendBriefIfDropped(s, after: 3, tries: tries - 1, clear: !dialog, since: since) }
                 return
@@ -581,10 +596,11 @@ final class Store {
     private func checkStuck() {
         for s in [manager] + teams {
             guard let s, !s.sawHook else { continue }
-            if s.state == .starting || s.awaitingTrust { handleTrust(s) }
+            handleTrust(s)   // also polled: reports come only on change (autoTrust switched on, 15 s retry window)
             guard s.state == .starting else { continue }
             guard Date().timeIntervalSince(s.startedAt) > 25 else { continue }
             s.state = .needsYou("Stuck at startup — check its terminal (folder trust or login prompt?)")
+            Log.info(Diagnostics.event("prompt", ["team": s.spec.name, "type": "unknown", "result": "waiting-user"]))
         }
     }
 
@@ -620,6 +636,7 @@ final class Store {
         s.costs = costs
         s.asks = asks
         s.nextAsk = nextAsk
+        s.askReplies = askReplies
         s.awake = awake
         s.answers = answers
         s.nextAnswer = nextAnswer

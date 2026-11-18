@@ -155,10 +155,10 @@ private func startOrphan(id: String, settings: String) throws -> pid_t {
 
 @Test func reapsOnlyThisInstancesOrphanedSessions() throws {
     let work = "/w/Claude Boss/settings.json", home = "/w/Claude Boss Home/settings.json"
-    let mine = UUID().uuidString, homes = UUID().uuidString, userIDs = UUID().uuidString
+    let mine = UUID().uuidString, homes = UUID().uuidString, others = UUID().uuidString
     let a = try startOrphan(id: mine, settings: work)
     let b = try startOrphan(id: homes, settings: home)        // the Home edition's session
-    let c = try startOrphan(id: userIDs, settings: "/elsewhere") // Sam's own claude
+    let c = try startOrphan(id: others, settings: "/elsewhere") // Alex's own claude
     let all = ProcessTree(procs: [a, b, c].flatMap { ProcessTree.snapshot(root: $0).procs })
     defer { all.signal(SIGKILL) }
     let kid = ProcessTree.snapshot(root: a).procs.map(\.pid).filter { $0 != a }
@@ -168,7 +168,7 @@ private func startOrphan(id: String, settings: String) throws -> pid_t {
     // Each edition passes only the ids it saved and its own settings: never the other's.
     #expect(ProcessTree.orphans(sessionIDs: [homes], settingsPath: work).isEmpty)
     #expect(ProcessTree.orphans(sessionIDs: [mine], settingsPath: home).isEmpty)
-    #expect(ProcessTree.orphans(sessionIDs: [userIDs], settingsPath: work).isEmpty)
+    #expect(ProcessTree.orphans(sessionIDs: [others], settingsPath: work).isEmpty)
     #expect(ProcessTree.orphans(sessionIDs: [], settingsPath: work).isEmpty)
 
     #expect(ProcessTree.reapOrphans(sessionIDs: [mine], settingsPath: work, grace: 2) == [a])

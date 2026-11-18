@@ -389,7 +389,7 @@ struct NeedsYouBox: View {
         .accessibilityLabel("Needs you")
     }
 
-    /// Answers go straight into this session's terminal as the user's keystrokes, never via mgr.
+    /// Answers go straight into this session's terminal as Alex's keystrokes, never via mgr.
     @ViewBuilder private var answerRow: some View {
         if let draft = session.replyDraft {
             HStack(spacing: 6) {
@@ -416,8 +416,9 @@ struct NeedsYouBox: View {
     }
 }
 
-/// A tile's title bar. One line when the full team name fits; else two: the name alone on
-/// line 1 (12+ tiles cut "webapp-pr28-zo…"), model, state and buttons on line 2.
+/// A tile's title bar. Always two lines, so every tile's bar has the same height: number and name on
+/// line 1 (12+ tiles cut "webapp-pr28-zo…"), plan chip, model, state and buttons on line 2. The 5x3
+/// variant moves the chip up to line 1; both measure the same height.
 struct TileTitleBar: View {
     let index: Int
     let name: String
@@ -438,14 +439,6 @@ struct TileTitleBar: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                badge
-                Text(name + " · " + meta).lineLimit(1).help(metaHelp).onTapGesture(perform: onPin)
-                chip
-                Spacer(minLength: 8)
-                controls
-            }
-            .frame(height: 26)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 8) {
                     badge
@@ -495,6 +488,7 @@ struct TileTitleBar: View {
     private var badge: some View {
         Text("\(index)").font(Theme.mono(11, .heavy)).padding(.horizontal, 4)
             .overlay(Rectangle().strokeBorder(fg, lineWidth: 2))
+            .fixedSize()   // "10" wrapped to two lines on ~70pt tiles, making that bar taller
     }
 
     @ViewBuilder private var controls: some View {

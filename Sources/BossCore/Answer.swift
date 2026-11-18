@@ -34,24 +34,24 @@ public let answerMaxText = 8000
 public let answerMaxSaved = 50
 
 /// Validates `r` and saves it newest first. The same question (case and spacing ignored)
-/// replaces its old answer and keeps its id, so a re-ask never leaves two cards.
+/// replaces its old answer and keeps its id, so a re-ask never leaves two cards. At the cap
+/// the oldest answer is retired (`retired`), so a new answer is never refused.
 public func saveAnswer(_ r: AnswerRequest, into answers: [SavedAnswer], id: String, at: String)
-    -> (answers: [SavedAnswer], id: String?, error: String?) {
+    -> (answers: [SavedAnswer], id: String?, error: String?, retired: String?) {
     let q = (r.question ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let text = (r.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !q.isEmpty else { return (answers, nil, "question is empty") }
-    guard !text.isEmpty else { return (answers, nil, "text is empty") }
-    guard q.count <= answerMaxQuestion else { return (answers, nil, "question longer than \(answerMaxQuestion) chars") }
-    guard text.count <= answerMaxText else { return (answers, nil, "text longer than \(answerMaxText) chars") }
-    if let t = r.task, t < 1 { return (answers, nil, "task must be a Tasks.md number (1 or more)") }
+    guard !q.isEmpty else { return (answers, nil, "question is empty", nil) }
+    guard !text.isEmpty else { return (answers, nil, "text is empty", nil) }
+    guard q.count <= answerMaxQuestion else { return (answers, nil, "question longer than \(answerMaxQuestion) chars", nil) }
+    guard text.count <= answerMaxText else { return (answers, nil, "text longer than \(answerMaxText) chars", nil) }
+    if let t = r.task, t < 1 { return (answers, nil, "task must be a Tasks.md number (1 or more)", nil) }
     var rest = answers
     let old = rest.firstIndex { sameQuestion($0.question, q) }.map { rest.remove(at: $0) }
-    guard old != nil || rest.count < answerMaxSaved else {
-        return (answers, nil, "\(answerMaxSaved) answers saved; retire stale ones with boss answer --done <id>")
-    }
+    // Newest first, so the last one is the least recently saved.
+    let retired = old == nil && rest.count >= answerMaxSaved ? rest.removeLast().id : nil
     var a = SavedAnswer(id: old?.id ?? id, question: q, text: text, task: r.task ?? old?.task, at: at)
     a.taskID = r.taskID ?? (r.task == nil ? old?.taskID : nil)
-    return ([a] + rest, a.id, nil)
+    return ([a] + rest, a.id, nil, retired)
 }
 
 func sameQuestion(_ a: String, _ b: String) -> Bool {

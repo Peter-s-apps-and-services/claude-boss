@@ -8,7 +8,10 @@ public struct ReviewItem: Equatable, Sendable, Identifiable {
     public let raw: String
     public let path: String
     public let note: String
+    /// `[x]` or `[-]`: handled, so every "waiting" filter (`!reviewed`) leaves it out.
     public let reviewed: Bool
+    /// `[-]`: the user (or mgr for them) skipped it without reviewing; UNSKIP puts `[ ]` back.
+    public var skipped = false
     public var id: Int { line }
 }
 
@@ -31,7 +34,7 @@ public func parseReview(_ log: String, user: String, home: String) -> [ReviewIte
         let reviewed: Bool
         switch chars[3] {
         case " ": reviewed = false
-        case "x", "X": reviewed = true
+        case "x", "X", "-": reviewed = true
         default: continue
         }
         var body = String(chars[6...]).trimmingCharacters(in: .whitespaces)
@@ -50,7 +53,7 @@ public func parseReview(_ log: String, user: String, home: String) -> [ReviewIte
         }
         body = expand(unquote(body), home: home)
         guard body.hasPrefix("/") else { continue }
-        out.append(ReviewItem(line: i, raw: line, path: body, note: note, reviewed: reviewed))
+        out.append(ReviewItem(line: i, raw: line, path: body, note: note, reviewed: reviewed, skipped: chars[3] == "-"))
     }
     assert(out.allSatisfy { $0.path.hasPrefix("/") })
     return out
@@ -70,6 +73,34 @@ public func markReviewed(_ log: String, _ item: ReviewItem) -> String? {
           let r = item.raw.range(of: "[ ]") else { return nil }
     lines[item.line] = item.raw.replacingCharacters(in: r, with: "[x]")
     return lines.joined(separator: "\n")
+}
+
+/// The log with every item's `[ ]` set to `[-]` (skip) or `[-]` back to `[ ]` (unskip).
+/// All or none: nil when any line is no longer what was parsed, or is not in the state to flip.
+public func markSkipped(_ log: String, _ items: [ReviewItem], skip: Bool) -> String? {
+    var lines = log.components(separatedBy: "\n")
+    let (from, to) = skip ? ("[ ]", "[-]") : ("[-]", "[ ]")
+    var seen = Set<Int>()
+    for item in items where seen.insert(item.line).inserted {   // the same item twice is one flip
+        guard item.line < lines.count, lines[item.line] == item.raw,
+              item.reviewed == item.skipped, item.skipped != skip,
+              let r = item.raw.range(of: from) else { return nil }
+        lines[item.line] = item.raw.replacingCharacters(in: r, with: to)
+    }
+    return lines.joined(separator: "\n")
+}
+
+/// The id `boss review` shows and takes: the task's ID, the item's 1-based line and 4 characters
+/// of its path's hash, `tk7q2.42.k3x9`. The hash catches a line that moved (a team edited the log
+/// above it) between `list` and `skip`: the id then names no item instead of the wrong one.
+public func reviewItemID(taskID: String, _ item: ReviewItem) -> String { "\(taskID).\(item.line + 1).\(pathTag(item.path))" }
+
+/// FNV-1a of the path, 4 base36 characters: stable across runs (Swift's Hasher is seeded per process).
+func pathTag(_ path: String) -> String {
+    var h: UInt64 = 0xcbf29ce484222325
+    for b in path.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+    let s = String(h % 1_679_616, radix: 36)   // 36^4
+    return String(repeating: "0", count: 4 - s.count) + s
 }
 
 /// What clicking an item may do. Only files under the user's home open, and nothing
@@ -126,6 +157,14 @@ public func isReviewable(_ path: String, home: String) -> Bool {
 /// note or, without a dash, end up glued to the path.
 public func countsTowardReview(_ item: ReviewItem, taskDone: Bool, user: String) -> Bool {
     !item.reviewed && (!taskDone || item.raw.lowercased().contains("(needs \(user.lowercased()))"))
+}
+
+/// The raw unchecked, openable review lines of a done task's log: what will linger in REVIEW.
+/// `boss task <id> --status done` prints them so mgr ticks the ones Alex no longer needs.
+public func lingeringReviewLines(_ log: String, user: String, home: String) -> [String] {
+    parseReview(log, user: user, home: home)
+        .filter { isReviewable($0.path, home: home) && countsTowardReview($0, taskDone: false, user: user) }
+        .map(\.raw)
 }
 
 /// One team log's unchecked review items: `open` counts for its open and done tasks, `needs`
@@ -192,4 +231,67 @@ public func splitDocImages(_ text: String, dir: String, home: String) -> [DocSeg
     }
     flush()
     return out
+}
+
+// MARK: boss review (mgr lists and skips items for the user)
+
+/// One team log as `boss review` sees it: the task it is listed under (tasks sharing a team share
+/// the log; the caller picks one that is not cancelled when there is one), `cancelled` only when
+/// every task of the log is, the other tasks' IDs (an id with any of them resolves), and its items.
+public struct ReviewLog: Sendable {
+    public let taskID: String, title: String, team: String, cancelled: Bool, path: String
+    public let items: [ReviewItem]
+    public let otherIDs: [String]
+    public init(taskID: String, title: String, team: String, cancelled: Bool, path: String, items: [ReviewItem], otherIDs: [String] = []) {
+        (self.taskID, self.title, self.team, self.cancelled, self.path, self.items, self.otherIDs) = (taskID, title, team, cancelled, path, items, otherIDs)
+    }
+}
+
+/// One line of `boss review list`.
+public struct ReviewListEntry: Codable, Equatable, Sendable {
+    public let id: String, task: String, title: String, team: String, path: String, note: String
+    public let skipped: Bool
+}
+
+/// What REVIEW shows (reviewable, counting toward the chip) plus the skipped ones, so mgr can unskip.
+public func reviewList(_ logs: [ReviewLog], user: String, home: String) -> [ReviewListEntry] {
+    logs.flatMap { log in
+        log.items.filter { isReviewable($0.path, home: home) && ($0.skipped || countsTowardReview($0, taskDone: log.cancelled, user: user)) }
+            .map { ReviewListEntry(id: reviewItemID(taskID: log.taskID, $0), task: log.taskID, title: log.title,
+                                   team: log.team, path: $0.path, note: $0.note, skipped: $0.skipped) }
+    }
+}
+
+/// Resolves `boss review skip|unskip` refs, an id (`tk7q2.42.k3x9`; without the hash part only the line is checked) or an absolute / `~/` path, to the
+/// items to flip, grouped by log path. Throws (nothing is written) when any ref matches no item in
+/// the right state (waiting to skip, skipped to unskip), or a path matches more than one item.
+public func resolveReviewRefs(_ refs: [String], in logs: [ReviewLog], skip: Bool, home: String) throws -> [String: [ReviewItem]] {
+    precondition(home.hasPrefix("/"))
+    let verb = skip ? "skip" : "unskip"
+    func fits(_ i: ReviewItem) -> Bool { skip ? !i.reviewed : i.skipped }
+    var out: [String: [ReviewItem]] = [:]
+    for ref in refs {
+        let r = ref.trimmingCharacters(in: .whitespaces)
+        var match: (String, ReviewItem)?
+        let parts = r.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        if r.hasPrefix("/") || r.hasPrefix("~/") {
+            let path = r.hasPrefix("~/") ? home + r.dropFirst(1) : r
+            let hits = logs.flatMap { l in l.items.filter { $0.path == path && fits($0) }.map { (l.path, $0) } }
+            guard hits.count <= 1 else { throw ReviewRefError("\(ref): \(hits.count) items have this path; use an id from boss review list") }
+            match = hits.first
+        } else if parts.count == 2 || parts.count == 3, let n = Int(parts[1]) {
+            let task = parts[0].hasPrefix("^") ? String(parts[0].dropFirst()) : parts[0]
+            // Any task of a team shares its log; the id names the line in it, the tag its path.
+            if let l = logs.first(where: { $0.taskID == task || $0.otherIDs.contains(task) }),
+               let i = l.items.first(where: { $0.line == n - 1 && fits($0) && (parts.count == 2 || pathTag($0.path) == parts[2]) }) { match = (l.path, i) }
+        } else { throw ReviewRefError("\(ref): not an id (tk7q2.42.k3x9) or an absolute path") }
+        guard let (path, item) = match else { throw ReviewRefError("\(ref): no item to \(verb) (see boss review list)") }
+        out[path, default: []].append(item)
+    }
+    return out
+}
+
+public struct ReviewRefError: Error, CustomStringConvertible {
+    public let description: String
+    init(_ s: String) { description = s }
 }

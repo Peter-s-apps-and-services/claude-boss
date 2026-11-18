@@ -2,7 +2,7 @@ import Foundation
 
 /// Task status, stored as the checkbox character in the vault's Tasks.md.
 /// `/` and `-` follow the Obsidian Tasks plugin convention so the file still
-/// renders sensibly in Obsidian; `?` is ours for "waiting on the user".
+/// renders sensibly in Obsidian; `?` is ours for "waiting on Alex".
 public enum TaskStatus: Character, CaseIterable, Sendable {
     case todo = " "
     case running = "/"
@@ -174,7 +174,7 @@ public func parseTasks(_ text: String) -> TaskParse {
 }
 
 /// The filter tabs in the UI. TODO exists so a queued task is visible
-/// outside ALL; WAIT stays "waiting on the user" only. Cancelled counts as done: it needs no attention.
+/// outside ALL; WAIT stays "waiting on Alex" only. Cancelled counts as done: it needs no attention.
 /// REVIEW: open tasks whose log lists unreviewed documents; done / cancelled ones only for "(needs <user>)" lines.
 public enum TaskFilter: String, CaseIterable, Sendable {
     case all = "ALL", todo = "TODO", running = "RUN", waiting = "WAIT", review = "REVIEW", done = "DONE"

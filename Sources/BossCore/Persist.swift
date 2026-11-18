@@ -31,6 +31,8 @@ public struct SavedState: Codable, Equatable, Sendable {
     /// `boss ask` questions still open, and the next id to hand out.
     public var asks: [OpenQuestion] = []
     public var nextAsk = 1
+    /// Alex's replies to the last answered pins, by question id, for `boss ask --followup`.
+    public var askReplies: [String: String] = [:]
     /// The AWAKE button (KeepAwake.swift): kept across relaunch and UPDATE.
     public var awake = AwakeSetting()
     /// `boss answer` answers saved in the Q&A tab until dismissed, and the next id to hand out.
@@ -57,7 +59,7 @@ public struct SavedState: Codable, Equatable, Sendable {
 
     static let keys: Set<String> = ["manager", "teams", "approveAll", "afk", "remote", "dayClosed",
                                     "afkSince", "remoteSince", "dayClosedSince", "today", "todayDate",
-                                    "costs", "questions", "asks", "nextAsk", "answers", "nextAnswer", "awake", "repoRoots", "carried", "teamCarried", "queuePinned", "schema"]
+                                    "costs", "questions", "asks", "nextAsk", "askReplies", "answers", "nextAnswer", "awake", "repoRoots", "carried", "teamCarried", "queuePinned", "schema"]
 
     /// Field by field, element by element: one bad entry (an unknown role, a relative dir,
     /// a wrong type) drops that entry, never the file. Unreadable means "fresh day", which
@@ -98,6 +100,7 @@ public struct SavedState: Codable, Equatable, Sendable {
             }
         } else if o["asks"] != nil { skipped += 1 }
         nextAsk = field("nextAsk") ?? 1
+        askReplies = field("askReplies") ?? [:]
         awake = field("awake") ?? AwakeSetting()
         if case .array(let a)? = o["answers"] {
             answers = a.compactMap { v in
@@ -133,6 +136,7 @@ public struct SavedState: Codable, Equatable, Sendable {
         try c.encode(questions, forKey: AnyKey("questions"))
         try c.encode(asks, forKey: AnyKey("asks"))
         try c.encode(nextAsk, forKey: AnyKey("nextAsk"))
+        try c.encode(askReplies, forKey: AnyKey("askReplies"))
         try c.encode(awake, forKey: AnyKey("awake"))
         try c.encode(answers, forKey: AnyKey("answers"))
         try c.encode(nextAnswer, forKey: AnyKey("nextAnswer"))

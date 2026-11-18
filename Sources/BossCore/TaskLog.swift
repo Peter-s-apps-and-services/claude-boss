@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the task-log sheet shows for one task. Every outcome carries a message
-/// for the user: a click must never end in an empty sheet.
+/// for Alex: a click must never end in an empty sheet.
 public enum TaskLog: Equatable, Sendable {
     case noTeam
     case badTeam(String)
@@ -11,7 +11,7 @@ public enum TaskLog: Equatable, Sendable {
 }
 
 /// The vault log file for a task's team, or nil when the team field cannot name one.
-/// The team field is free text the user (or the manager) typed, so anything that could
+/// The team field is free text Alex (or the manager) typed, so anything that could
 /// leave the Logs folder (`/`, a leading `.`) is refused rather than resolved.
 public func taskLogPath(team: String?, _ p: BossPaths) -> String? {
     precondition(p.logs.hasPrefix("/"))
@@ -100,7 +100,7 @@ public struct Question: Equatable, Sendable {
 
 /// The LAST `## Question for <user>` section (heading match ignores case), up to the next
 /// `#` or `##` heading. Nil when there is no such section or it is empty.
-/// With `task`: only a section tagged with that task ("## Question for <user> (task 13)"), or,
+/// With `task`: only a section tagged with that task ("## Question for Alex (task 13)"), or,
 /// when `shared` is false (the team has no other [?] task), the last untagged one. A team with
 /// several waiting tasks must not show one task's questions on another's sheet.
 public func parseQuestion(_ log: String, user: String, task: Int? = nil, key: String? = nil, shared: Bool = false) -> Question? {
@@ -110,11 +110,11 @@ public func parseQuestion(_ log: String, user: String, task: Int? = nil, key: St
     // nil: not a question heading; .some(nil): untagged; .some(t): tagged with task t (ID or legacy number).
     let tag = { (l: String) -> String?? in
         var t = l.trimmingCharacters(in: .whitespaces).lowercased()
-        if t.hasSuffix(":") { t.removeLast() }   // models often write "## Question for <user>:"
+        if t.hasSuffix(":") { t.removeLast() }   // models often write "## Question for Alex:"
         guard t.hasPrefix(heading) else { return nil }
         let rest = t.dropFirst(heading.count)
         if rest.isEmpty { return .some(nil) }
-        if rest.first!.isLetter || rest.first!.isNumber { return nil }   // "## Question for Samuel"
+        if rest.first!.isLetter || rest.first!.isNumber { return nil }   // "## Question for Alexander"
         guard let m = rest.firstMatch(of: /(?:task\s*#?|#)\^?(t[0-9a-z]{4}|\d+)/) else { return .some(nil) }
         return .some(String(m.1))
     }

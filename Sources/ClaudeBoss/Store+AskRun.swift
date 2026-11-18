@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import BossCore
 
-/// One command the manager wants the user to run. Nothing runs until RUN is clicked.
+/// One command the manager wants Alex to run. Nothing runs until RUN is clicked.
 struct PendingRun: Identifiable {
     let id: String
     let req: AskRunRequest
@@ -29,7 +29,7 @@ extension Store {
             || ([manager].compactMap { $0 } + teams).contains { $0.readID != nil }   // a permission READ sheet
     }
 
-    /// A run request must be seen: raise the window, and bounce the Dock icon until the user
+    /// A run request must be seen: raise the window, and bounce the Dock icon until Alex
     /// looks (also when another sheet hides the popup for now).
     func bringToFront() {
         guard !launchInBackground, !afk else { return }   // AFK: held; toggleAFK raises it on return
@@ -58,7 +58,7 @@ extension Store {
         }
     }
 
-    /// Plain process in the user's login shell, no Claude, no Boss tokens. Output goes to a file
+    /// Plain process in Alex's login shell, no Claude, no Boss tokens. Output goes to a file
     /// (not a pipe) so a backgrounded child holding it open cannot hang us.
     nonisolated private static func runPlain(_ cmd: String) -> (Int32, String?) {
         let file = NSTemporaryDirectory() + "boss-run-\(UUID().uuidString).out"
@@ -83,7 +83,7 @@ extension Store {
         return (p.terminationStatus, text + (timedOut.value ? "\ntimed out after \(Int(askRunTimeout))s" : ""))
     }
 
-    /// A plain Terminal window (the user types into it: logins, prompts), opened from a .command
+    /// A plain Terminal window (Alex types into it: logins, prompts), opened from a .command
     /// file with `open`: no AppleScript, so no Automation permission that a rebuilt or
     /// differently signed app may silently lack. Only the exit code comes back, via a file.
     nonisolated private static func runInTerminal(_ id: String, _ cmd: String) -> (Int32, String?) {

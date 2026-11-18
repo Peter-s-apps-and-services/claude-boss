@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import BossCore
 
-/// Called from main.swift before any window exists. When the user's "Show scroll bars" is
+/// Called from main.swift before any window exists. When Alex's "Show scroll bars" is
 /// Always, or a mouse is connected, AppKit draws legacy scrollers: a wide white track
 /// that clashes with the palette. Writing the key into this app's own defaults domain
 /// shadows the global setting for Claude Boss only (it never touches NSGlobalDomain).

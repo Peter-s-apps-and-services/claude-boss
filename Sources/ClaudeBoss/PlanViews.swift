@@ -1,7 +1,7 @@
 import SwiftUI
 import BossCore
 
-/// A5 (the user's pick, Q306): the done/total count in a chip that fills left to right.
+/// A5 (Alex's pick, Q306): the done/total count in a chip that fills left to right.
 /// Ink bars: outline chip with a green fill. Red and yellow bars (R4, round 3): an ink chip that fills
 /// with paper, the text flipping paper to ink at the fill edge, so no colour competes with the alarm.
 struct PlanChip: View {
@@ -37,7 +37,7 @@ struct PlanChip: View {
                     let under = ghost < Double(plan.done) / Double(max(plan.total, 1))
                     let stroke: CGFloat = compact ? 1 : 1.5
                     // A ruler tick through the top and bottom edges: it pokes `out` past the chip, so it reads as a mark
-                    // rather than a notch in the border (the user: too small on ink chips), and reaches only 1pt past the
+                    // rather than a notch in the border (Alex: too small on ink chips), and reaches only 1pt past the
                     // border inside, so it never crosses the digits; kept inside the border at 0 or 1.
                     // Alarm chips keep it inside (paper on ink already contrasts): the needs-you frame covers the top poke.
                     let out: CGFloat = alarm ? 0 : compact ? 2 : 3
@@ -80,7 +80,7 @@ struct PlanChecklist: View {
                 Spacer()
                 Text("\(plan.done * 100 / max(plan.total, 1))%").font(Theme.mono(11, .heavy))
             }
-            // Remaining steps first, done ones folded into a count (the user 2026-11-13: a wall of crossed-out text).
+            // Remaining steps first, done ones folded into a count (Alex 2026-11-13: a wall of crossed-out text).
             let open = plan.items.indices.filter { !plan.items[$0].done }, done = plan.items.indices.filter { plan.items[$0].done }
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {

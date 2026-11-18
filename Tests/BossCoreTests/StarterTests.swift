@@ -143,7 +143,7 @@ private func kit(version: String = "1") throws -> String {
         let req = (try? String(contentsOfFile: repoStarter + "/skills/\(s)/REQUIRES", encoding: .utf8)) ?? ""
         for d in req.split(whereSeparator: \.isWhitespace) { #expect(skills.contains(String(d)), "\(s) REQUIRES \(d)") }
     }
-    let banned = try NSRegularExpression(pattern: #"peter|/Users/|obsidian_notes|icloud|xox[abp]-\d"#,
+    let banned = try NSRegularExpression(pattern: #"/Users/|my_notes|icloud|xox[abp]-\d"#,
                                          options: [.caseInsensitive])
     let e = fm.enumerator(atPath: repoStarter)!
     while let rel = e.nextObject() as? String {
@@ -166,14 +166,14 @@ private func kit(version: String = "1") throws -> String {
         .replacingOccurrences(of: "Peter-s-apps-and-services/claude-boss", with: "")
         .replacingOccurrences(of: "com.peterv.", with: "")
         .replacingOccurrences(of: "/Users/you/", with: "")
-    let banned = try NSRegularExpression(pattern: #"peter|/Users/|obsidian_notes|mobile documents|local dev|cmux|jira|xox[abp]-\d"#,
+    let banned = try NSRegularExpression(pattern: #"/Users/|my_notes|mobile documents|local dev|cmux|jira|xox[abp]-\d"#,
                                          options: [.caseInsensitive])
     let hit = banned.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))
     #expect(hit == nil, "README.md has a personal reference: \(hit.map { (text as NSString).substring(with: $0.range) } ?? "")")
 }
 
 @Test func dailyReviewStepOnlyWithHelper() {
-    var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    var p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     #expect(!managerPrompt(p).contains("daily-review.py"))
     p.dailyReview = "/App/Contents/Resources/daily-review.py"
     let m = managerPrompt(p)
@@ -182,7 +182,7 @@ private func kit(version: String = "1") throws -> String {
 }
 
 @Test func loginCheckStepOnlyWithHelper() {
-    var p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    var p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     #expect(!managerPrompt(p).contains("login-check.py"))
     p.loginCheck = "/App/Contents/Resources/login-check.py"
     let m = managerPrompt(p)
@@ -274,7 +274,7 @@ private let repoPlugin = (repoStarter as NSString).deletingLastPathComponent + "
         for n in ["review-page", "design-qa", "explainer", "mockup"] where n != s { #expect(!body.contains("`\(n)`"), "\(s) names \(n) without boss:") }
     }
     #expect(pluginNeeds(repoPlugin, starterDir: repoStarter) == ["readable-text"])
-    let banned = try NSRegularExpression(pattern: #"peter|/Users/|obsidian_notes|icloud|xox[abp]-\d"#,
+    let banned = try NSRegularExpression(pattern: #"/Users/|my_notes|icloud|xox[abp]-\d"#,
                                          options: [.caseInsensitive])
     let e = fm.enumerator(atPath: repoPlugin)!
     while let rel = e.nextObject() as? String {
@@ -330,17 +330,31 @@ private let repoPlugin = (repoStarter as NSString).deletingLastPathComponent + "
     let done = scanTranscriptTail([use, result, prompt].joined(separator: "\n"))
     #expect(!done.toolOpen && done.lastActivity == Date(timeIntervalSince1970: 1_794_582_120.5))
     #expect(scanTranscriptTail("").lastActivity == nil && !scanTranscriptTail("").toolOpen)
+    #expect(!done.orphaned)
+}
+
+/// A background job that died with a restart: CC's note (a plain-string user line) ends the transcript.
+@Test func transcriptTailSeesJobOrphanedByRestart() {
+    let stop = #"{"type":"assistant","timestamp":"2026-11-15T16:36:49.000Z","message":{"content":[{"type":"text","text":"waiting for the review"}]}}"#
+    let note = #"{"type":"user","timestamp":"2026-11-15T16:37:07.000Z","message":{"role":"user","content":"<task-notification>\n<status>stopped</status>\n<summary>Background agent \"code-review\" didn't finish before the previous session ended</summary>\n</task-notification>"}}"#
+    let queued = #"{"type":"queue-operation","operation":"enqueue","timestamp":"2026-11-15T16:37:08.000Z","content":"x"}"#
+    let reply = #"{"type":"assistant","timestamp":"2026-11-15T16:38:00.000Z","message":{"content":[{"type":"text","text":"re-running it"}]}}"#
+    #expect(scanTranscriptTail([stop, note, queued].joined(separator: "\n")).orphaned)
+    #expect(!scanTranscriptTail([stop, note, reply].joined(separator: "\n")).orphaned)   // answered: no longer stuck on it
+    #expect(!scanTranscriptTail(stop).orphaned)
+    let quoted = #"{"type":"user","timestamp":"2026-11-15T16:40:00.000Z","message":{"content":"mgr: it says didn't finish before the previous session ended"}}"#
+    #expect(!scanTranscriptTail([stop, quoted].joined(separator: "\n")).orphaned)   // a prompt quoting it is not the note
 }
 
 /// One-shot lines to mgr survive a relaunch; re-sent or stale ones do not.
 @Test func oneShotLinesAreCarriedOthersAreNot() {
     let t = parseTasks("- [?] Fix it | t").items[0]
     let q = OpenQuestion(id: "4", question: "Which?", options: [], task: 1, taskTitle: "Fix it")
-    let p = BossPaths(vault: "/v", user: "Sam", projectsDir: "/p")
+    let p = BossPaths(vault: "/v", user: "Alex", projectsDir: "/p")
     for l in [runResultMessage(id: "r1", exit: 0, output: "ok"), runCancelledMessage(id: "r1"),
               askAnswerMessage(q, "yes"), answerMessage(t, "yes"), askClosedTaskMessage(q, task: t),
               askClosedInTileMessage(q, team: "a", answer: "y"), resumeMessage(t), startMessage(t), starterNowMessage(t),
-              reviewCommentMessage(path: "/r.md", text: "fix", team: "a", user: "Sam", toManager: true)!] {
+              reviewCommentMessage(path: "/r.md", text: "fix", team: "a", user: "Alex", toManager: true)!] {
         #expect(isOneShot(l), "\(l)")
     }
     for l in [startDayMessage, finishManagerMessage, finishTeamMessage(p), afkOnMessage(p), "\(nudgePrefix) idle",

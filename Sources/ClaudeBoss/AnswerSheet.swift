@@ -31,6 +31,7 @@ struct AnswerSheet: View {
                     .foregroundStyle(forUser ? Theme.accent : Theme.mute)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
+                        if let q = ask, q.asked != nil || q.note != nil { FollowupBlock(asked: q.asked, note: q.note) }
                         // The question box hugs its text; the whole column scrolls when it is long.
                         VStack(alignment: .leading, spacing: 10) {
                             if !headline.isEmpty {
@@ -95,6 +96,33 @@ struct AnswerSheet: View {
         .frame(width: 680, height: 680)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
+    }
+}
+
+/// Above a `boss ask --followup` question: what Alex asked when he last answered it, and the
+/// manager's answer (markdown, a COPY row per link, like an ANSWERS card).
+struct FollowupBlock: View {
+    let asked: String?
+    let note: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let a = asked {
+                Text("YOU ASKED").font(Theme.mono(10, .heavy)).foregroundStyle(Theme.mute)
+                Text(a).font(Theme.prose(12)).foregroundStyle(Theme.mute).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let n = note {
+                // Alone, a bare "ANSWER" would read as an answer to the question below it.
+                Text(asked == nil ? "ANSWER TO YOUR EARLIER QUESTION" : "ANSWER").font(Theme.mono(10, .heavy))
+                    .foregroundStyle(Theme.mute).padding(.top, asked == nil ? 0 : 8)
+                MarkdownView(text: n)
+                ForEach(answerLinks(n), id: \.self) { link in LinkRow(link: link) }
+            }
+        }
+        .padding(.leading, 12).padding([.trailing, .vertical], 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .qaCard(Theme.green)
     }
 }
 

@@ -15,7 +15,7 @@ public func dropQuote(_ path: String) -> String {
     return out
 }
 
-/// All dropped paths as one bracketed paste, space-separated, no Enter: the user adds text first.
+/// All dropped paths as one bracketed paste, space-separated, no Enter: Alex adds text first.
 public func dropPaste(_ paths: [String]) -> String? {
     let body = paths.map(dropQuote).filter { !$0.isEmpty }.joined(separator: " ")
     return body.isEmpty ? nil : "\u{1b}[200~" + body + " \u{1b}[201~"

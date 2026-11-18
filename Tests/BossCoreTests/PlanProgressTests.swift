@@ -15,8 +15,8 @@ import Testing
     - [-] 4. dropped
     - [ ] 5. visual
     Some prose
-    ## For Sam to review
-    - [ ] /Users/p/a.png — not a plan item
+    ## For Alex to review
+    - [ ] /Users/sam/a.png — not a plan item
     """
     let p = try #require(parsePlan(log))
     #expect(p.done == 3 && p.total == 5)
@@ -46,7 +46,7 @@ import Testing
 }
 
 @Test func teamPromptAsksForAPlanChecklist() throws {
-    let prompt = teamPrompt(name: "qa", task: "x", BossPaths(vault: "/v", user: "Sam", projectsDir: "/p"))
+    let prompt = teamPrompt(name: "qa", task: "x", BossPaths(vault: "/v", user: "Alex", projectsDir: "/p"))
     #expect(prompt.contains("boss:plan skill") && prompt.contains("\"## Plan\" checklist") && prompt.contains("skill review"))
     // The format the prompt asks for is the format the tile parses.
     #expect(parsePlan("## Plan\n- [x] 1. a\n- [ ] 2. b")?.currentStep == "2. b")
@@ -60,15 +60,15 @@ import Testing
 
 @Test func planStepLineReplacesThePath() throws {
     let path = "~/x · task"
-    #expect(planStepLine(nil, red: false, user: "Sam", path: path) == path)
+    #expect(planStepLine(nil, red: false, user: "Alex", path: path) == path)
     let p = try #require(parsePlan("## Plan\n- [x] a\n- [ ] b"))
-    #expect(planStepLine(p, red: false, user: "Sam", path: path) == "▸ 2. b")
-    #expect(planStepLine(p, red: true, user: "Sam", path: path) == "■ waiting on Sam · b")
+    #expect(planStepLine(p, red: false, user: "Alex", path: path) == "▸ 2. b")
+    #expect(planStepLine(p, red: true, user: "Alex", path: path) == "■ waiting on Alex · b")
     let numbered = try #require(parsePlan("## Plan\n- [ ] 1. a"))
-    #expect(planStepLine(numbered, red: false, user: "Sam", path: path) == "▸ 1. a")
+    #expect(planStepLine(numbered, red: false, user: "Alex", path: path) == "▸ 1. a")
     let done = try #require(parsePlan("## Plan\n- [x] a"))
-    #expect(planStepLine(done, red: false, user: "Sam", path: path) == "✓ plan done · " + path)
-    #expect(planStepLine(done, red: true, user: "Sam", path: path) == "■ waiting on Sam")
+    #expect(planStepLine(done, red: false, user: "Alex", path: path) == "✓ plan done · " + path)
+    #expect(planStepLine(done, red: true, user: "Alex", path: path) == "■ waiting on Alex")
 }
 
 // The boss-release gate (`boss plan-check`), ported from the awk it replaced (20 cases).
@@ -90,7 +90,7 @@ private let rv = "- [x] Independent review: fresh agent (code-review skill)"
     #expect(gate("# log\n\(rv)\n") == (false, noPlan))
     #expect(gate("") == (false, noPlan))
     #expect(gate("### Plan\n\(rv)\n") == (false, noPlan))   // only a level-3 plan: no plan, never OK
-    #expect(gate("## Plan\n- [x] Sam to review (fresh build)\n- [x] fresh-eyes reviewer pass\n") == (false, none))
+    #expect(gate("## Plan\n- [x] Alex to review (fresh build)\n- [x] fresh-eyes reviewer pass\n") == (false, none))
 }
 
 @Test func planCheckLastPlanWins() {

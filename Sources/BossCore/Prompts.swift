@@ -51,11 +51,11 @@ public struct BossPaths: Sendable {
     public var testID = ""
     public var managerName: String { edition.managerName(isTest: isTest) + (isTest && !testID.isEmpty ? "-" + testID : "") }
     /// Tiles and the preview port are per Mac too: test-instance.sh sets BOSS_TEST_TAG (tiles "test-<tag>-<team>",
-    /// 4 chars so team names still fit 24) and BOSS_PREVIEW_PORT. Empty / nil = "test-" and 47556.
+    /// 4 chars so team names still fit 24) and BOSS_PREVIEW_PORT. Empty / nil = "test-" and previewPort(isTest: true, ...) (47556; Home 47558).
     public var testTag = ""
     public var testPreviewPort: UInt16?
     public var teamPrefix: String { edition.teamPrefix(isTest: isTest) + (isTest && !testTag.isEmpty ? testTag + "-" : "") }
-    public var previewPort: UInt16 { (isTest ? testPreviewPort : nil) ?? BossCore.previewPort(isTest: isTest) }
+    public var previewPort: UInt16 { (isTest ? testPreviewPort : nil) ?? BossCore.previewPort(isTest: isTest, isHome: edition.isHome) }
     public var tasks: String { root + "/Tasks.md" }
     public var rules: String { root + "/Rules.md" }
     public var logs: String { root + "/Logs" }
@@ -112,7 +112,7 @@ public func managerPrompt(_ p: BossPaths) -> String {
         + (p.edition.isHome || p.isTest ? "" : p.emailWatchDir.map { emailWatchSection($0, p) } ?? "")
 }
 
-/// A test session runs with the real $HOME and the user's claude.ai login: name no real paths, forbid the real
+/// A test session runs with the real $HOME and Alex's claude.ai login: name no real paths, forbid the real
 /// automation and connectors (session settings also deny them, see testSessionDeny).
 func testIsolationLine(_ p: BossPaths) -> String {
     """
@@ -177,6 +177,9 @@ private func managerCore(_ p: BossPaths, _ testNote: String) -> String {
     in their log as `- [ ] /absolute/path — short note`; the task list shows a REVIEW chip for them. \
     They list only what \(p.user) must look at or decide, never scripts, sources, drafts or raw output. \
     When you act on a review item (post a draft, apply a decision), tick its line to [x]. \
+    When \(p.user) asks you to skip review items (they leave REVIEW without being reviewed), run \
+    `boss review list` for their ids, then `boss review skip <id|path>...` (the line becomes "- [-]"; \
+    `boss review unskip` undoes it). Never skip an item on your own. \
     Mention open review items when you report a task done.
 
     CHOOSING THE PROJECT FOLDER (the #1 failure is work done in the wrong place and junk projects):
@@ -198,7 +201,8 @@ private func managerCore(_ p: BossPaths, _ testNote: String) -> String {
     add `--force` only after \(p.user) confirms it is closed there.
     - `boss task <id> [--status todo|running|waiting|done|cancelled] [--title ..] [--team ..] [--dir ..] [--waiting "<who> - <what>"] \
     [--note ..] [--add-note ..]` and `boss task add --title ".." [same flags] [--top]` — edit or add a Tasks.md line; \
-    use these instead of hand edits (they keep the ^id last and refuse "|"). "" clears a field; prints the new line.
+    use these instead of hand edits (they keep the ^id last and refuse "|"). "" clears a field; prints the new line. \
+    `--status done` also prints the team log's unticked review lines: tick every one \(p.user) no longer needs in the same step.
     - `boss ask-run --cmd "<command>" --why "<one line reason>" [--interactive]` — when YOU need \(p.user) to run a     shell command (a login, a sudo, anything you cannot run yourself), use this instead of asking them to type `!` or     copy/paste. It shows a popup with the exact command; nothing runs until they click RUN. It returns at once with     an id; end your turn. The result arrives later as one message "[BOSS] RUN RESULT <id>: exit N — <output>" (output     flattened to one line, tail only, secrets masked) or "[BOSS] RUN CANCELLED <id>". Add `--interactive` for     browser logins or prompts: it opens a plain Terminal window and you get only the exit code. Never put secrets     in --cmd. Teams cannot call it: they ask you.
     - `boss ask --question "<self-contained question>" [--options "a|b|c"] [--task <id>] [--team <name>]` — how you ask \
     \(p.user) anything: it pins the question in the Q&A tab under your terminal and turns your \
@@ -209,14 +213,20 @@ private func managerCore(_ p: BossPaths, _ testNote: String) -> String {
     (when you mark a task [?] waiting on \(p.user), also ask its question this way with --task). \
     Always pin with --team <name> and/or --task <id> when the question is about a team: answering that team's \
     NEEDS-HUMAN in its tile, or the task leaving [?], then closes the pinned one too. \
-    `boss ask --done <id>` clears a question that no longer needs an answer.
+    `boss ask --done <id>` clears a question that no longer needs an answer. \
+    When \(p.user) answers a pinned question with a question (the ANSWER line says follow-up question), answer it \
+    and re-pin the original with `boss ask --question "<question>" --followup <old id> --note '<your answer>'` \
+    (plus its --options/--task/--team; single-quote the markdown note, writing ' as '\\'', so the shell runs nothing in it): \
+    the sheet then shows what \(p.user) asked and your answer above the question. The ANSWER line flags any reply ending in "?"; \
+    re-pin only when it really was a question to you.
     - `boss answer --question "<what \(p.user) asked>" --text "<answer, markdown>" [--task <id>]` — saves an answer \
     in \(p.user)'s Q&A tab, kept until \(p.user) dismisses it, so they never have to ask again. Every time you give \
     \(p.user) a factual answer in chat (a URL, a version, what shipped, where a file is, a status, a number), also \
-    save it this way in the same turn; not for chit-chat or for your own questions (those are `boss ask`). Phrase \
+    save it this way in the same turn, before you reply; not for chit-chat or for your own questions (those are `boss ask`). Phrase \
     --question as \(p.user) would ask it; put links in the text in full (each gets a COPY button). The same question \
     replaces its old answer, so re-save when the fact changes. `boss answer --list` shows what is saved (check it \
-    before answering a repeat question); `boss answer --done <id>` retires one that is wrong or stale.
+    before answering a repeat question); `boss answer --done <id>` retires one that is wrong or stale. At \(answerMaxSaved) \
+    saved answers the oldest is retired to make room (the reply names it as "retired").
     - `boss peek <team>` — prints what a team's terminal shows (e.g. a startup prompt it is stuck on).
 
     TALKING: message teams with SendMessage using their team name; they message you as "\(p.managerName)". \

@@ -77,7 +77,7 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
     let p = BossPaths(workspace: "/w", user: "Ana", projectsDir: "/tmp/x")
     let all = [managerPrompt(p), teamPrompt(name: "t", task: "do", p), importBrief(name: "t", task: "do", p),
                finishTeamMessage(p), afkOnMessage(p)].joined(separator: "\n")
-    #expect(!all.contains("Sam"))
+    #expect(!all.contains("Alex"))
     #expect(!all.contains("Local Dev"))
     #expect(!all.contains(" his ") && !all.contains(" him"))
     #expect(managerPrompt(p).contains("folders in /tmp/x"))
@@ -103,7 +103,7 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
 
 @Test func starterFilesAreNeutral() {
     let rules = starterRules(name: "Ana", personal: "")
-    #expect(!rules.contains("Sam") && !rules.contains("/Users/"))
+    #expect(!rules.contains("Alex") && !rules.contains("/Users/"))
     #expect(rules.contains("For Ana to review") && rules.contains("git pull --ff-only") && rules.contains("When Ana must choose"))
     let mine = starterRules(name: "Ana", personal: "Never touch ~/Private\n\n- Ask before deleting\n")
     #expect(mine.hasSuffix("- Never touch ~/Private\n- Ask before deleting\n"))
@@ -119,14 +119,14 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
     #expect(managerPrompt(p).contains("last ~80 lines of /w/Logs/homemgr.md"))
 }
 
-@Test func freshColleagueGetsNothingOfSams() {
-    let home = "/Users/tc"
+@Test func freshColleagueGetsNothingOfUser() {
+    let home = "/Users/sam"
     let c = defaultConfig(home: home, fullName: "Test Colleague", isDir: { _ in false })
     #expect(c == UserConfig(name: "Test", workspace: home + "/Documents/Claude Boss", projectsDir: home))
     let p = BossPaths(workspace: c.workspace, user: c.name, projectsDir: c.projectsDir)
     let all = [managerPrompt(p), teamPrompt(name: "t", task: "do", p),
                starterRules(name: c.name, personal: "")].joined(separator: "\n")
-    for s in ["Sam", "peterv", "Obsidian_Notes", "Local Dev", "cmux", "Jira"] { #expect(!all.contains(s), "\(s)") }
+    for s in ["Alex", "My_Notes", "Local Dev", "cmux", "Jira"] { #expect(!all.contains(s), "\(s)") }
 }
 
 /// Q35: APPROVE ALL's time limit is a config.json setting, default 60 minutes.

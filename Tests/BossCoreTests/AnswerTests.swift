@@ -22,10 +22,13 @@ import Testing
     #expect(r.answers.map(\.id) == ["1", "2"] && r.answers[0].text == "new" && r.answers[0].task == 2)
 }
 
-@Test func saveAnswerCapsButStillReplaces() {
+@Test func saveAnswerAtCapRetiresOldestButStillReplaces() {
     let full = (1...answerMaxSaved).map { SavedAnswer(id: "\($0)", question: "q\($0)", text: "x", at: "") }
-    #expect(saveAnswer(AnswerRequest(question: "new", text: "x"), into: full, id: "99", at: "").error != nil)
-    #expect(saveAnswer(AnswerRequest(question: "q7", text: "y"), into: full, id: "99", at: "").id == "7")
+    let r = saveAnswer(AnswerRequest(question: "new", text: "x"), into: full, id: "99", at: "")
+    #expect(r.error == nil && r.id == "99" && r.retired == "\(answerMaxSaved)")
+    #expect(r.answers.count == answerMaxSaved && r.answers.first?.id == "99" && !r.answers.contains { $0.id == "\(answerMaxSaved)" })
+    let same = saveAnswer(AnswerRequest(question: "q7", text: "y"), into: full, id: "99", at: "")
+    #expect(same.id == "7" && same.retired == nil && same.answers.count == answerMaxSaved)
 }
 
 @Test func answerLinksFindsWebURLsOnce() {

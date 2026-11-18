@@ -56,7 +56,24 @@ public struct LaunchSpec: Codable, Equatable, Sendable {
     public var isRestorable: Bool { !name.isEmpty && dir.hasPrefix("/") && !sessionID.isEmpty }
 }
 
-/// The folder-trust dialog Claude Code shows on first use of a folder. We look for
+/// Claude Code's folder-trust dialog, from its OSC 7501 Program Status report (SwiftTerm answers the
+/// "7501;?" probe, so Claude Code reports while a dialog blocks it). The trust dialog sends exactly
+/// state=blocked, msg "trust this folder"; tool prompts send other messages ("approve Bash: ...").
+/// Width-proof: no screen text is read. `records`: (state, message) of each current record.
+public func isFolderTrustStatus(_ records: [(state: String, message: String?)]) -> Bool {
+    records.contains { $0.state == "blocked" && $0.message == "trust this folder" }
+}
+
+/// Whether the folder-trust dialog is open. Once Claude Code reported it this launch (2.1.326+), its
+/// OSC 7501 report alone (`blocked`); else, from 2 s after launch (2.1.326 reports within ~0.2 s),
+/// the screen text (`screenMatch`, isTrustPrompt): 2.1.317-2.1.325 send no trust report.
+public func trustDialogOpen(reported: Bool, blocked: Bool, startedAgo: TimeInterval, screenMatch: () -> Bool) -> Bool {
+    if reported { return blocked }
+    return startedAgo > 2 && screenMatch()
+}
+
+/// Fallback for Claude Code 2.1.317-2.1.325, which send no trust report (Store uses it only while
+/// none came this launch). The folder-trust dialog Claude Code shows on first use of a folder. We look for
 /// "No, exit" plus the Yes line or the dialog's "Quick safety check" heading, so an ordinary
 /// screen that merely mentions trust never matches (nor the bypass-permissions warning, which
 /// also offers "No, exit"). Whitespace is ignored: in a narrow tile Claude Code wraps the text
@@ -69,11 +86,14 @@ public func isTrustPrompt(_ screen: String, visible: String? = nil) -> Bool {
     // never matches a later "Esc to cancel" dialog (an MCP approval before the first hook).
     if let visible, !showsDialog(visible) { return false }   // cheap: the live screen is a few rows
     let flat = screen.filter { !$0.isWhitespace }.components(separatedBy: "Esctocancel").suffix(2).joined()
-    return flat.contains("No,exit") && (flat.contains("Yes,Itrustthisfolder") || flat.contains("Quicksafetycheck"))
+    guard flat.contains("No,exit") else { return false }
+    return flat.contains("Yes,Itrustthisfolder") || flat.contains("Quicksafetycheck")
 }
 
-/// Any Claude Code dialog (trust, MCP approval...) is open: its footer "Esc to cancel" is on the live screen.
-public func showsDialog(_ visible: String) -> Bool { visible.filter { !$0.isWhitespace }.contains("Esctocancel") }
+/// Any Claude Code dialog (MCP approval...) is open: its footer "Esc to cancel" is on the live screen.
+public func showsDialog(_ visible: String) -> Bool {
+    visible.filter { !$0.isWhitespace }.contains("Esctocancel")
+}
 
 /// Keys that accept the trust dialog: arrow down from the default "No, exit" to "Yes, I trust",
 /// then Return. Sent once per prompt: a second arrow down wraps back to "No, exit".
@@ -149,7 +169,7 @@ public func startNeedsConfirm(_ state: TileState, pendingPermissions: Int) -> Bo
 /// Arguments for `claude`. A fresh session gets a fixed UUID so hook events and
 /// transcripts map back to the tile; a resumed one reuses it.
 public func claudeArgs(_ spec: LaunchSpec, resume: Bool, settingsPath: String,
-                       systemPrompt: String, vaultDir: String, initialPrompt: String?,
+                       systemPrompt: String, initialPrompt: String?,
                        remoteControl: Bool = false, remoteName: String = remoteSessionName,
                        permissionMode: PermissionMode = .auto, pluginDir: String? = nil) -> [String] {
     precondition(!spec.sessionID.isEmpty && spec.dir.hasPrefix("/"))
@@ -158,14 +178,14 @@ public func claudeArgs(_ spec: LaunchSpec, resume: Bool, settingsPath: String,
     // mgr and other teams message. For our own sessions it is the same name again.
     var args: [String] = resume ? ["--resume", spec.sessionID] : ["--session-id", spec.sessionID]
     args += ["--name", spec.name]
-    // Remote Control is for the manager only: the user drives everything through it from their
+    // Remote Control is for the manager only: Alex drives everything through it from his
     // phone, and team tiles must never be reachable from outside. The name is always given
     // because the flag's value is optional: bare, it would swallow the trailing prompt.
     if remoteControl {
         if spec.role == .manager { args += ["--remote-control", remoteName] }
     }
     args += ["--settings", settingsPath, "--permission-mode", permissionMode.rawValue,
-             "--add-dir", vaultDir, "--append-system-prompt", systemPrompt]
+             "--append-system-prompt", systemPrompt]
     // The bundled boss plugin (boss:plan, ...): session-only, so the user's normal Claude never sees it.
     if let p = pluginDir, p.hasPrefix("/") { args += ["--plugin-dir", p] }
     if let model = spec.model, !model.isEmpty { args += ["--model", model] }
@@ -189,7 +209,7 @@ public let testSessionDeny = [
 /// ~/.claude/settings.json is untouched and still applies).
 public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
                                 claudeMdExcludes: [String] = [], deny: [String] = [],
-                                skillsOff: [String] = []) -> Data {
+                                skillsOff: [String] = [], additionalDirectories: [String] = []) -> Data {
     precondition(port > 0)
     func hook(_ timeout: Int) -> JSONValue {
         .array([.object(["hooks": .array([.object([
@@ -206,12 +226,12 @@ public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
         // "light-ansi" draws every color, the user-message box included, from the 16 ANSI
         // slots, so the app's palette (COLORS sheet) controls all of it, live; slots are
         // assigned by role, so the Dark palette needs no theme switch. Set per session so
-        // The user's own terminals keep their global theme.
+        // Alex's own terminals keep his global theme.
         "theme": .string(claudeCodeTheme),
         "statusLine": .object(["type": .string("command"), "command": .string(statusLineCommand)]),
         "hooks": .object([
             "UserPromptSubmit": hook(5),
-            // Any tool activity proves no dialog is blocking: clears red after the user
+            // Any tool activity proves no dialog is blocking: clears red after Alex
             // answered in the terminal, and keeps an interrupted turn from looking stuck.
             "PostToolUse": hook(5),
             "Stop": hook(5),
@@ -220,7 +240,7 @@ public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
             // Live subagent count per tile (background agents outlive their tool call).
             "SubagentStart": hook(5),
             "SubagentStop": hook(5),
-            // Held open until the user clicks. A day is the most we wait; on timeout
+            // Held open until Alex clicks. A day is the most we wait; on timeout
             // Claude Code falls back to its normal terminal prompt.
             "PermissionRequest": hook(86_400),
         ]),
@@ -234,8 +254,11 @@ public func sessionSettingsJSON(port: UInt16, statusLineCommand: String,
         o["skillOverrides"] = .object(Dictionary(uniqueKeysWithValues: skillsOff.map { ($0, JSONValue.string("off")) }))
         settings = .object(o)
     }
-    if !deny.isEmpty, case .object(var o) = settings {
-        o["permissions"] = .object(["deny": .array(deny.map { .string($0) })])
+    if !deny.isEmpty || !additionalDirectories.isEmpty, case .object(var o) = settings {
+        var perms: [String: JSONValue] = [:]
+        if !deny.isEmpty { perms["deny"] = .array(deny.map { .string($0) }) }
+        if !additionalDirectories.isEmpty { perms["additionalDirectories"] = .array(additionalDirectories.map { .string($0) }) }
+        o["permissions"] = .object(perms)
         settings = .object(o)
     }
     let data = try! JSONEncoder().encode(settings)   // static tree, cannot fail
@@ -288,7 +311,7 @@ public func isForbiddenDir(_ path: String, blocked: [String]) -> Bool {
 public let shippingBundleIDs: Set<String> = ["com.peterv.claudeboss", "com.peterv.claudeboss.home"]
 
 /// The test-only drive actions (ClaudeBoss/TestDrive.swift) run only in a test instance (BOSS_VAULT),
-/// and a test instance never runs under a shipping id (see appLaunchRefusal), so the user's app never has them.
+/// and a test instance never runs under a shipping id (see appLaunchRefusal), so Alex's app never has them.
 public func testDriveEnabled(env: [String: String], bundleID: String?) -> Bool {
     env["BOSS_VAULT"] != nil && !shippingBundleIDs.contains(bundleID ?? "")
 }

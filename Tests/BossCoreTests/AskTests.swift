@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import BossCore
 
@@ -60,7 +61,7 @@ import Testing
     #expect(askClosedInTileMessage(asks[0], team: "alpha", answer: "yes\nship it") == "[BOSS] Q1 closed: answered in alpha tile: yes ship it")
 }
 
-@Test func onlySamPromptsCount() {
+@Test func onlyUserPromptsCount() {
     #expect(isUserPrompt("yes, go"))
     #expect(!isUserPrompt("[BOSS] AFK ON"))
     #expect(!isUserPrompt("/give-it-your-best [BOSS] AFK ON"))
@@ -74,4 +75,43 @@ import Testing
     let new = parseTasks("- [ ] C\n- [/] A | t1\n- [?] B | t2").items   // reordered: A moved, still there
     #expect(tasksLeftWaiting(old: old, new: new).map(\.title) == ["A"])
     #expect(tasksLeftWaiting(old: old, new: []).isEmpty)   // half-synced file closes nothing
+}
+
+@Test func askFollowup() throws {
+    var r = AskRequest(question: "Ship it?")
+    r.followup = "Q437"; r.note = "  Yes: https://x.example/llms.txt  "
+    let q = try #require(newQuestion(r, id: "438", open: 0).q)
+    #expect(q.followup == "437" && q.note == "Yes: https://x.example/llms.txt" && q.asked == nil)
+    r.note = String(repeating: "x", count: askMaxQuestion + 1)
+    #expect(newQuestion(r, id: "438", open: 0).error != nil)
+    #expect(newQuestion(AskRequest(question: "q"), id: "1", open: 0).q?.followup == nil)
+    var lower = AskRequest(question: "q"); lower.followup = "q12:"; lower.note = "n"
+    #expect(newQuestion(lower, id: "13", open: 0).q?.followup == "12")
+    var stray = AskRequest(question: "q"); stray.note = "n"   // /api/ask: a note alone is refused, not dropped
+    #expect(newQuestion(stray, id: "1", open: 0).error != nil)
+    // CLI: --followup and --note need --question and each other.
+    let d = try #require(BossCLI.askBody(["--question", "q", "--followup", "437", "--note", "n"]))
+    let back = try JSONDecoder().decode(AskRequest.self, from: d)
+    #expect(back.followup == "437" && back.note == "n")
+    #expect(BossCLI.askBody(["--followup", "437", "--note", "n"]) == nil)
+    #expect(BossCLI.askBody(["--question", "q", "--followup", "437"]) == nil)
+    #expect(BossCLI.askBody(["--question", "q", "--note", "n"]) == nil)
+    #expect(BossCLI.askBody(["--done", "4", "--note", "n"]) == nil)
+}
+
+@Test func askFollowupHint() {
+    let q = OpenQuestion(id: "437", question: "Publish llm.txt?", options: [], task: nil)
+    let m = askAnswerMessage(q, "would llms find this llm.txt?\n")
+    #expect(m.hasSuffix("would llms find this llm.txt? (ends in ?: if it is a question for you, answer it, then re-pin with boss ask --question \"...\" --followup 437 --note '<your answer>')"))
+    let mail = OpenQuestion(id: "9", question: "[mail 3] Reply to Dana?", options: [], task: nil)
+    #expect(!askAnswerMessage(mail, "Tell her: can we move it to Thursday?").contains("ends in ?"))
+    #expect(!m.contains("\n"))
+    #expect(!askAnswerMessage(q, "yes").contains("ends in ?"))
+}
+
+@Test func keepReplyKeepsNewest() {
+    var r: [String: String] = [:]
+    for i in 1...(askMaxReplies + 5) { r = keepReply(r, id: String(i), reply: "r\(i)") }
+    #expect(r.count == askMaxReplies && r["5"] == nil && r["6"] == "r6" && r[String(askMaxReplies + 5)] != nil)
+    #expect(keepReply([:], id: "1", reply: String(repeating: "x", count: askMaxQuestion + 50))["1"]?.count == askMaxQuestion)
 }
