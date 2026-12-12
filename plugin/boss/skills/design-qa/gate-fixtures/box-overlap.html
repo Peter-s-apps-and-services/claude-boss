@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards overlapping (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+.second { margin-top: -20px; }
+</style>
+</head>
+<body>
+<h1>Cards overlapping</h1>
+<p>Expect FAIL overlap: the second card is pulled 20 px up over the first.</p>
+<div class="card">First card</div>
+<div class="card second">Second card</div>
+</body>
+</html>

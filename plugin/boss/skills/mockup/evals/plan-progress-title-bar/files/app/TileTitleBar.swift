@@ -3,7 +3,7 @@ import SwiftUI
 // Title bar on top of each session tile.
 // Grid densities: 5x3 -> tile width 118pt, 2x2 -> tile width 298pt.
 struct TileTitleBar: View {
-    let title: String          // team name, e.g. "planner-web" or "proj-3391-brand-enricher"
+    let title: String          // team name, e.g. "planner-web" or "proj-42-csv-export"
     let isSelected: Bool
     let isBlocked: Bool        // shows Palette.warning dot
 

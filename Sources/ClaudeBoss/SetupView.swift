@@ -92,45 +92,48 @@ struct SetupSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Header(title: firstRun ? "WELCOME TO CLAUDE BOSS" : "SETTINGS",
                    trailing: firstRun ? String(localized: "FIRST-RUN SETUP") : String(localized: "APPLIES TO SESSIONS STARTED AFTER SAVE"))
-            VStack(alignment: .leading, spacing: 6) {
-                field("YOUR NAME", "what the manager and teams call you", \.name)
-                field("WORKSPACE FOLDER", "Tasks.md, Rules.md and Logs/ live here (any folder; an Obsidian vault works)",
-                      \.workspace, pick: true)
-                field("PROJECTS FOLDER", "the manager runs here and looks here for projects", \.projectsDir, pick: true)
-                if firstRun {
-                    toggle("RECOMMENDED: add starter tasks, beginning with your first real task, so day one is not an empty board. Then setup guides (email, Slack, Taste folder, /log, ...); the manager walks you through each one: do, skip or change any", \.starter)
-                }
-                toggle("Trust folders automatically (answers Claude Code's \"trust this folder?\" for the manager and every team; off: you answer it in the tile)", \.autoTrust)
-                if !appEdition.isHome {   // one gcloud login per Mac user: it belongs to the work app
-                    toggle("Show GCLOUD AUTH (checks your gcloud login every 10 min; for teams that use Google Cloud)", \.gcloud)
-                }
-                if firstRun {
-                    Text("YOUR STANDING RULES (OPTIONAL)").font(Theme.mono(10, .heavy)).padding(.top, 6)
-                    Text("One per line, e.g. \"Never touch ~/Documents/Private\". Added to Rules.md; edit later with EDIT RULES.")
-                        .font(Theme.mono(10)).foregroundStyle(Theme.mute)
-                    TextEditor(text: Binding(get: { draft.rules }, set: { draft.rules = $0 }))
-                        .font(Theme.mono(11)).scrollContentBackground(.hidden).padding(4).boxed().frame(height: 80)
-                } else {
-                    toggle("Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies at once)", \.autoRecover)
-                    field("APPROVE ALL MINUTES", "a tile's APPROVE ALL switches itself off after this long (1–1440)",
-                          \.approveAllMinutes)
-                    field("HIDE SKILLS IN BOSS", "global skills Boss sessions do not load (names, space separated); your normal Claude keeps them. Boss's own skills are boss:plan, ...",
-                          \.hiddenSkills)
-                    Text("Standing rules: EDIT RULES in the manager column. A test instance (BOSS_VAULT) ignores the workspace.")
-                        .font(Theme.mono(10)).foregroundStyle(Theme.mute).padding(.top, 6)
-                    HStack(spacing: 8) {
-                        BlockButton(title: "ADD STARTER TASKS") { addStarter() }.frame(width: 150)
-                        Text(draft.starterNote ?? String(localized: "adds the starter tasks missing from your task list; existing lines stay as they are"))
-                            .font(Theme.mono(10)).foregroundStyle(Theme.mute).fixedSize(horizontal: false, vertical: true)
+            // Scrolls between the pinned title and buttons: at a large TEXT size the form is taller than the sheet.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    field("YOUR NAME", "what the manager and teams call you", \.name)
+                    field("WORKSPACE FOLDER", "Tasks.md, Rules.md and Logs/ live here (any folder; an Obsidian vault works)",
+                          \.workspace, pick: true)
+                    field("PROJECTS FOLDER", "the manager runs here and looks here for projects", \.projectsDir, pick: true)
+                    if firstRun {
+                        toggle("RECOMMENDED: add starter tasks, beginning with your first real task, so day one is not an empty board. Then setup guides (email, Slack, Taste folder, /log, ...); the manager walks you through each one: do, skip or change any", \.starter)
                     }
-                    .padding(.top, 6)
+                    toggle("Trust folders automatically (answers Claude Code's \"trust this folder?\" for the manager and every team; off: you answer it in the tile)", \.autoTrust)
+                    if !appEdition.isHome {   // one gcloud login per Mac user: it belongs to the work app
+                        toggle("Show GCLOUD AUTH (checks your gcloud login every 10 min; for teams that use Google Cloud)", \.gcloud)
+                    }
+                    if firstRun {
+                        Text("YOUR STANDING RULES (OPTIONAL)").font(Theme.mono(10, .heavy)).padding(.top, 6)
+                        Text("One per line, e.g. \"Never touch ~/Documents/Private\". Added to Rules.md; edit later with EDIT RULES.")
+                            .font(Theme.mono(10)).foregroundStyle(Theme.mute)
+                        TextEditor(text: Binding(get: { draft.rules }, set: { draft.rules = $0 }))
+                            .font(Theme.mono(11)).scrollContentBackground(.hidden).padding(4).boxed().frame(height: 80)
+                    } else {
+                        toggle("Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies when you press SAVE, no restart)", \.autoRecover)
+                        field("APPROVE ALL MINUTES", "a tile's APPROVE ALL switches itself off after this long (1–1440)",
+                              \.approveAllMinutes)
+                        field("HIDE SKILLS IN BOSS", "global skills Boss sessions do not load (names, space separated); your normal Claude keeps them. Boss's own skills are boss:plan, ...",
+                              \.hiddenSkills)
+                        Text("Standing rules: EDIT RULES in the manager column. A test instance (BOSS_VAULT) ignores the workspace.")
+                            .font(Theme.mono(10)).foregroundStyle(Theme.mute).padding(.top, 6)
+                        HStack(spacing: 8) {
+                            BlockButton(title: "ADD STARTER TASKS") { addStarter() }.frame(width: 150)
+                            Text(draft.starterNote ?? String(localized: "adds the starter tasks missing from your task list; existing lines stay as they are"))
+                                .font(Theme.mono(10)).foregroundStyle(Theme.mute).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, 6)
+                    }
                 }
-                if let p = draft.problem {
-                    Text(p).font(Theme.mono(11, .bold)).foregroundStyle(Theme.accent)
-                }
+                .padding(14)
             }
-            .padding(14)
-            Spacer(minLength: 0)
+            // Outside the scroll view: SAVE's refusal shows next to SAVE, not at the bottom of a scrolled-away form.
+            if let p = draft.problem {
+                Text(p).font(Theme.mono(11, .bold)).foregroundStyle(Theme.accent).padding(.horizontal, 14).padding(.vertical, 6)
+            }
             Rectangle().fill(Theme.border).frame(height: Theme.line)
             HStack(spacing: 8) {
                 Text(store.files.configFile.path).font(Theme.mono(9)).foregroundStyle(Theme.mute).lineLimit(1)

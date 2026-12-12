@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lines cut by a fixed height (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+.clamp { height: 70px; overflow: hidden; text-overflow: ellipsis; width: 260px; line-height: 24px; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<h1>Lines cut by a fixed height</h1>
+<p>Expect FAIL text/text-cut: a fixed-height card with overflow hidden (and an ellipsis rule, which only works on one line) cuts its third line in half.</p>
+<div class="card clamp">The first line of a note that wraps over several lines, and the third line is cut in half by the fixed height of the card it sits in.</div>
+</body>
+</html>

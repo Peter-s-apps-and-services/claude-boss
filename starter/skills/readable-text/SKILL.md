@@ -7,7 +7,7 @@ description: Use when building any page, artifact, report, PDF or HTML document 
 
 ## Overview
 
-Set long-form screen text the way the reading research supports: brown-black ink on a warm newspaper-paper page, large type, a 60-75 character line, open leading, left-aligned. Light is the default every time; dark is a reader's choice behind a toggle, never automatic.
+Set long-form screen text the way the reading research supports: brown-black ink on a warm newspaper-paper page, large type, a 60-75 character line, open leading, left-aligned. Always light, no dark toggle; a text-size control (A- / A / A+) instead.
 
 Big body text is not enough. A page with perfect 19px body still reads badly when the tables, captions and labels that carry the numbers are 11-14px, and when every bullet is a 6-line paragraph. Secondary text and chunking get rules too.
 
@@ -16,7 +16,7 @@ Big body text is not enough. A page with perfect 19px body still reads badly whe
 | Choice | Rule | Evidence |
 | --- | --- | --- |
 | Polarity | Dark text on light background by default | Strong: positive polarity reads and proofreads better, more so at small sizes and for older readers (Buchner & Baumgartner 2007; Piepenbrock et al. 2013) |
-| Dark mode | Only via a manual toggle; never follow the OS. A warm dark brown (#1f1a14), not black or blue-black; warm off-white text (#ece2cc) | Moderate: pure white on black causes halation, worst with astigmatism |
+| Dark mode | None: always light, no dark toggle, never follow the OS. A text-size control A- / A / A+ instead (see Implementation) | Moderate: pure white on black causes halation, worst with astigmatism |
 | Size | Body 1.1875rem: 19px on a 1280px-wide window, growing to about 22px on 1920px+ through the fluid root (see Big windows); never below 16px | Strong: larger text improved reading and comprehension up to ~18pt (Rello, Pielot & Marcos, CHI 2016) |
 | Line length | `max-width: 68ch` (60-75 characters); never above 80 | Strong for comfort and WCAG 1.4.8; very long lines read slightly faster but feel worse (Dyson & Haselgrove 2001) |
 | Line height | 1.5-1.6 for body, 1.2 for headings | WCAG 1.4.8 (≥1.5); Rello et al. 2016 |
@@ -35,9 +35,9 @@ Big body text is not enough. A page with perfect 19px body still reads badly whe
 
 ## Implementation
 
-Put `data-theme="light"` on `<html>`. It keeps the page light even when the OS is dark, and still satisfies the artifact-design dark-mode contract.
+Put `data-theme="light"` on `<html>`. It keeps the page light even when the OS is dark.
 
-**Artifacts:** the publish skeleton supplies `<html>`, so you can't write the attribute. Instead, put a script before `<style>` that runs before first paint: `let t='light'; try{ if(localStorage.getItem('theme')==='dark') t='dark' }catch{}; document.documentElement.dataset.theme=t;`. The toggle script then only flips the value and updates the button label.
+**Artifacts:** the publish skeleton supplies `<html>`, so you can't write the attribute. Instead, put a script before `<style>` that runs before first paint: `document.documentElement.dataset.theme='light';`. If the Artifact contract asks for a guarded `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {...} }` block and a `:root[data-theme="dark"]` block, they may stay only alongside this script: the script always sets `data-theme="light"`, so neither ever fires.
 
 ```html
 <html lang="en" data-theme="light">
@@ -52,11 +52,6 @@ Put `data-theme="light"` on `<html>`. It keeps the page light even when the OS i
   body { -webkit-text-stroke: .3px currentColor; }
   :is(h1, h2, h3, h4, h5, h6, b, strong, th, dt, summary, button, code, .tag) { -webkit-text-stroke: 0; }
 }
-/* Why: the artifact contract wants OS dark mode honored; the light default above opts out of it. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --bg: #1f1a14; --fg: #ece2cc; --muted: #b9aa90; --rule: #40372b; --link: #eda67f; --box: #2a241c; color-scheme: dark; }
-}
-:root[data-theme="dark"] { --bg: #1f1a14; --fg: #ece2cc; --muted: #b9aa90; --rule: #40372b; --link: #eda67f; --box: #2a241c; color-scheme: dark; }
 body {
   background: var(--bg); color: var(--fg);
   font: 400 1.1875rem/1.6 Charter, "Iowan Old Style", Georgia, serif; /* 19px at 1280, ~22px at 1920+ */
@@ -81,24 +76,16 @@ figcaption, caption, .cap, .note { font-size: 1rem; line-height: 1.55; } /* body
 .box { background: var(--box); border: 1px solid var(--rule); border-radius: 6px; padding: 1em 1.2em; } /* cards, decision blocks */
 @media (max-width: 600px) { body { line-height: 1.7; } }
 @media print { :root { --bg: #fff; --fg: #000; --box: #f4f4f4; } body { -webkit-text-stroke: 0; } } /* ink on white paper */
-.theme-toggle { position: fixed; top: 12px; right: 12px; font: inherit; font-size: .85rem; padding: .3em .7em;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
 </style>
-<button class="theme-toggle" type="button" aria-label="Switch light or dark">Dark</button>
-<script>
-// Why try/catch: storage throws in private windows and previews; the page must still work.
-(() => {
-  const root = document.documentElement, btn = document.querySelector('.theme-toggle');
-  const set = t => { root.dataset.theme = t; btn.textContent = t === 'dark' ? 'Light' : 'Dark'; };
-  try { if (localStorage.getItem('theme') === 'dark') set('dark'); } catch {}
-  btn.addEventListener('click', () => {
-    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    set(next);
-    try { localStorage.setItem('theme', next); } catch {}
-  });
-})();
-</script>
+<body>
+<style>.textsize{position:fixed;top:12px;right:12px;z-index:10;display:flex;gap:4px}.textsize button{font:600 13px/1 -apple-system,system-ui,sans-serif;min-width:2.5em;margin:0;padding:.45em .5em;background:#f3ebd8;color:#2a2118;border:1px solid #b9a888;border-radius:6px;box-shadow:none;cursor:pointer}.textsize button[aria-pressed="true"]{border-color:#2a2118}.textsize button[aria-disabled="true"]{opacity:.4;cursor:default}html[style*="zoom: 1."] body{overflow-wrap:break-word}html[style*="zoom: 1."] table{max-width:100%;min-width:0}html[style*="zoom: 1."] :is(.wrap,.wide){width:auto;margin-left:auto;margin-right:auto;left:auto;transform:none}@media print{.textsize{display:none}html{zoom:1!important}}</style>
+<div class="textsize" role="group" aria-label="Text size"><button type="button" data-step="-1" aria-label="Smaller text">A-</button><button type="button" data-step="0" aria-label="Default text size">A</button><button type="button" data-step="1" aria-label="Larger text">A+</button></div>
+<script>(()=>{const S=[.9,1,1.15,1.3],r=document.documentElement,bs=document.currentScript.previousElementSibling.querySelectorAll('button');let i=1;try{const v=S.indexOf(+localStorage.getItem('textsize'));if(v>=0)i=v}catch(e){}
+const set=n=>{i=Math.max(0,Math.min(S.length-1,n));r.style.zoom=S[i]===1?'':String(S[i]);bs[0].setAttribute('aria-disabled',String(i===0));bs[2].setAttribute('aria-disabled',String(i===S.length-1));bs[1].setAttribute('aria-pressed',String(i===1))};set(i);
+bs.forEach(b=>b.addEventListener('click',()=>{const d=+b.dataset.step;set(d?i+d:1);try{localStorage.setItem('textsize',String(S[i]))}catch(e){}}))})();</script>
 ```
+
+Every page gets the text-size control above: A- / A / A+ top right (90/100/115/130%), remembered in localStorage `textsize`. Put it right after `<body>` (in an Artifact: first thing in your content) so it runs before content paints; keep the three parts in this order, once per page. It uses CSS `zoom` on `<html>`, not root font-size, so px-sized widths and `clamp(px)` grow with the text and reflow like Cmd+. While zoomed, tables scroll inside themselves and the `.wrap` breakout (and a page's own `.wide`) drop their `vw` widths (`vw` does not shrink under zoom, so they would overflow).
 
 ## Writing for the screen
 
@@ -117,7 +104,7 @@ For PDFs, use the same values in print units: 11-12pt body, 1.45 leading, about 
 
 ## Common mistakes
 
-- Following `prefers-color-scheme` alone, so the page opens dark. Keep `data-theme="light"`.
+- Any `prefers-color-scheme: dark` rule. On a page without `data-theme="light"` (or pasted into an existing page) it turns the page dark in OS dark mode while the page's own cards, tables and code keep their light colours: light-on-light, unreadable. There is no dark mode: no dark toggle and no working dark palette (an Artifact's contract blocks may stay, see Implementation: the pre-paint script keeps them from ever firing).
 - Centering body text or whole sections. Center at most a title line.
 - `text-align: justify` on screen.
 - Body text at 14-16px "to fit more". Use more height, not smaller type.

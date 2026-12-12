@@ -30,8 +30,9 @@ struct ContentView: View {
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
         .ignoresSafeArea()
-        .sheet(item: Binding(get: { store.catalog.open }, set: { store.catalog.open = $0 })) { v in
-            CatalogSheet(catalog: store.catalog, viewer: v)
+        // Not while it shows on the NEEDS YOU window (NeedsWindowView has the same sheet).
+        .sheet(item: Binding(get: { store.sheetOnNeeds ? nil : store.catalog.open }, set: { store.catalog.open = $0 })) { v in
+            if v == .needCard { NeedCardSheet(store: store) } else { CatalogSheet(catalog: store.catalog, viewer: v) }
         }
         .sheet(isPresented: Binding(get: { ThemeStore.shared.sheetOpen },
                                     set: { ThemeStore.shared.sheetOpen = $0 })) {
@@ -64,7 +65,7 @@ struct TitleBar: View {
             Text(appEdition.title).font(Theme.mono(13, .heavy)).tracking(2)
             Button { store.catalog.show(.changelog, paths: store.files.paths, claudeHome: store.files.claudeHome) } label: {
                 Text(AppVersion.label).font(Theme.mono(11)).foregroundStyle(Theme.mute)
-            }.buttonStyle(.plain).help("Open the changelog")
+            }.buttonStyle(.plain).help("Open the changelog").disabled(store.catalog.open != nil)
             NoticeBar(store: store)
             Spacer()
             if let mail = store.mailWatch { MailButton(status: mail) }

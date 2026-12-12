@@ -14,10 +14,11 @@ public enum BossCLI {
       boss peek <team>     (print what the team's terminal shows right now)
       boss ask-run --cmd "<command>" --why "<one line>" [--interactive]
                            (popup asks the user to run it; the result is typed back to you as [BOSS] RUN RESULT)
-      boss ask --question "<self-contained question>" [--options "a|b|c"] [--task <id or n>] [--team <name>]
-                           (pins it in the user's Q&A tab; the reply comes as [BOSS] ANSWER Q<id>.
+      boss ask --question "<self-contained question>" [--options "a|b|c"] [--task <id or n>] [--team <name>] [--note '<context>']
+                           (pins it in the user's NEEDS YOU window; the reply comes as [BOSS] ANSWER Q<id>.
                             An option can carry a one or two sentence explanation shown under it:
-                            --options "Ship now::tests pass, release today|Wait::hold until QA signs off")
+                            --options "Ship now::tests pass, release today|Wait::hold until QA signs off";
+                            --note shows markdown context above the question, under NOTE)
       boss ask --question "<q>" --followup <id> --note '<your answer to their question>' [other ask flags]
                            (the user answered Q<id> with a question: re-pin it; the sheet shows "You asked" + "Answer" above it)
       boss ask --done <id> (clears a question that no longer needs an answer)
@@ -26,8 +27,9 @@ public enum BossCLI {
                            (email watch: the app pins line n of queue.jsonl; never copy email text into a command)
       boss ask --later <n>  (email watch: pin line n again after a Later answer)
       boss answer --question "<what the user asked>" --text "<markdown answer>" [--task <id or n>]
-                           (saves a factual answer in the user's Q&A tab until they dismiss it; the same question replaces it)
-      boss answer --list   (JSON: the saved answers)
+                           (saves a factual answer in the user's SAVED tab until they dismiss it; the same question replaces it)
+      boss answer --find <words> (JSON: up to 20 saved answers holding every word, newest first)
+      boss answer --list   (JSON: every saved answer; can be long, prefer --find)
       boss answer --done <id> (retires a saved answer that is wrong or stale)
       boss starter         (starter kit: the starter tasks with their guide files, the bundled skills and their state)
       boss starter install <skill>
@@ -49,6 +51,9 @@ public enum BossCLI {
       boss plan-check <team | log path>
                            (release gate: OK when the review items in the team's last ## Plan are all [x],
                             else REFUSE and the open ones; exit 0 / 1, 2 if unreadable. <team> = its tile name. Any session)
+      boss log <team> "<line>"
+                           (appends "- HH:MM <line>" to Logs/<team>.md under today's "## YYYY-MM-DD" heading,
+                            adding the heading when the log's last ## heading is not today's. Any session)
       boss diag export [--out <dir>]
                            (writes one privacy-safe diagnostics zip, default ~/Downloads, prints its path; nothing is uploaded.
                             Any terminal: "/Applications/Claude Boss.app/Contents/MacOS/ClaudeBoss" cli diag export)
@@ -71,6 +76,19 @@ public enum BossCLI {
         let r = planCheck(text, path: path)
         print(r.message)
         return r.ok ? 0 : 1
+    }
+
+    /// `boss log <team> "<line>"`: appends a timestamped line to the team's log. No manager token, like plan-check.
+    static func logCommand(_ args: [String], env: [String: String]) -> Int32 {
+        guard args.count == 2, !args[0].isEmpty else { fputs("usage: boss log <team> \"<line>\"\n", stderr); return 2 }
+        guard let logs = env["BOSS_LOGS"], !logs.isEmpty, let prefix = env["BOSS_TEAM_PREFIX"] else {
+            fputs("boss: BOSS_LOGS or BOSS_TEAM_PREFIX is not set: run it in a Claude Boss session (restart a tile started before the app set them)\n", stderr); return 2
+        }
+        guard isSafeLogName(args[0]) else { fputs("boss: bad team name '\(args[0])' (letters, digits, - _ . only)\n", stderr); return 2 }
+        if let err = appendTeamLog(logs: logs, file: prefixedTeamName(args[0], prefix: prefix), line: args[1]) {
+            fputs("boss: \(err)\n", stderr); return 1
+        }
+        return 0
     }
 
     /// `boss diag export`: no manager token needed, so a tester runs it from any terminal.
@@ -106,6 +124,7 @@ public enum BossCLI {
     public static func run(_ args: [String], env: [String: String] = ProcessInfo.processInfo.environment) -> Int32 {
         if args.first == "plan-check" { return planCheckCommand(Array(args.dropFirst()), env: env) }
         if args.first == "diag" { return diagCommand(Array(args.dropFirst()), env: env) }
+        if args.first == "log" { return logCommand(Array(args.dropFirst()), env: env) }
         guard let port = env["BOSS_PORT"], let secret = env["BOSS_TOKEN"], let session = env["BOSS_SESSION"] else {
             fputs("boss: only the Claude Boss manager session can run this (BOSS_TOKEN/BOSS_SESSION missing)\n", stderr)
             return 2
@@ -132,6 +151,10 @@ public enum BossCLI {
             return call("POST", "/api/ask", body, port: port, token: token)
         case "answer":
             if args.dropFirst() == ["--list"] { return call("GET", "/api/answers", nil, port: port, token: token) }
+            if args.count > 1, args[1] == "--find" {
+                guard let body = answerFindBody(Array(args.dropFirst(2))) else { fputs(usage + "\n", stderr); return 2 }
+                return call("POST", "/api/answers/find", body, port: port, token: token)
+            }
             guard let body = answerBody(Array(args.dropFirst())) else { fputs(usage + "\n", stderr); return 2 }
             return call("POST", "/api/answer", body, port: port, token: token)
         case "peek":
@@ -212,7 +235,7 @@ public enum BossCLI {
         return try? JSONEncoder().encode(AskRunRequest(cmd: cmd, why: why, interactive: interactive))
     }
 
-    /// `--question <q> [--options "a|b"] [--task <id or n>] [--team <name>] [--followup <id> --note <text>]`, or `--done <id>` / `--from-queue <n>` alone.
+    /// `--question <q> [--options "a|b"] [--task <id or n>] [--team <name>] [--note <text>] [--followup <id>]`, or `--done <id>` / `--from-queue <n>` alone.
     static func askBody(_ args: [String]) -> Data? {
         var r = AskRequest()
         var i = 0
@@ -235,9 +258,15 @@ public enum BossCLI {
         guard i == args.count else { fputs("boss: '\(args[i])' needs a value\n", stderr); return nil }
         guard [r.done != nil, r.question != nil, r.fromQueue != nil].filter({ $0 }).count == 1 else { return nil }   // exactly one
         guard r.question != nil || (r.followup == nil && r.note == nil) else { fputs("boss: --followup and --note need --question\n", stderr); return nil }
-        guard (r.note == nil) == (r.followup == nil) else { fputs("boss: --followup and --note go together\n", stderr); return nil }
+        guard r.followup == nil || r.note != nil else { fputs("boss: --followup needs --note\n", stderr); return nil }
         guard r.question != nil || (r.options == nil && r.task == nil && r.taskID == nil && r.team == nil) else { fputs("boss: --done, --from-queue and --later take only a value\n", stderr); return nil }
         return try? JSONEncoder().encode(r)
+    }
+
+    /// `--find <words>`: the words joined as one query; nil when there are none.
+    static func answerFindBody(_ words: [String]) -> Data? {
+        let q = words.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return q.isEmpty ? nil : try? JSONEncoder().encode(["query": q])
     }
 
     /// `--question <q> --text <markdown> [--task <id or n>]`, or `--done <id>` alone.

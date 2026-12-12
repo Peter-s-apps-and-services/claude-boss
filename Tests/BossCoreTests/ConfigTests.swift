@@ -174,3 +174,10 @@ private func dirs(_ set: Set<String>) -> (String) -> Bool { { set.contains($0) }
     c.autoRecover = false
     #expect(decodeConfig(encodeConfig(c.normalized(home: home)))?.autoRecover == false)
 }
+
+@Test func oldNeedsWindowKeyStillLoadsAndIsKept() {
+    // 0.14.35-0.14.37 wrote "needsWindow"; the setting is gone, the key rides along in extra.
+    let c = decodeConfig(Data(#"{"name":"P","workspace":"/w","projectsDir":"/p","needsWindow":true}"#.utf8))!
+    #expect(c.name == "P")
+    #expect(String(decoding: encodeConfig(c.normalized(home: home)), as: UTF8.self).contains("needsWindow"))
+}

@@ -44,10 +44,48 @@ extension Store {
         if let f = q.followup { q.asked = askReplies[f] }   // unknown id: still pinned, with the note only
         asks.append(q)
         nextAsk += 1
-        showQA = true
-        qaPick = nil   // a new question shows QUESTIONS
         persist()
         return (q.id, nil)
+    }
+
+    /// NEEDS YOU: pins, review lines and [?] tasks grouped into one card per task.
+    var needs: [NeedCard] {
+        needCards(tasks: tasks.items, asks: asks, docs: { self.unreviewedCount($0) }, user: files.paths.user)
+    }
+
+    /// SEND in a NEEDS YOU card: that pin's typed answer, through the same path as the answer sheet's SEND.
+    /// False when nothing was sent (empty box, manager not running); the draft is then kept.
+    @discardableResult func sendNeedAnswer(_ q: OpenQuestion) -> Bool {
+        let text = needDrafts[q.id] ?? ""
+        guard typedAnswer(text) != nil, answerAsk(q, text) else { return false }
+        needDrafts[q.id] = nil
+        return true
+    }
+
+    /// L / LATER: the card waits in LATER until the next 09:00 or until something new lands on it.
+    @discardableResult func snoozeNeed(_ id: String) -> Bool {
+        guard let c = needs.first(where: { $0.id == id }), c.onUser else { return false }
+        snoozed[id] = Snooze(c, until: nextWake(after: Date()))
+        persist()
+        return true
+    }
+
+    /// NOW on a LATER card: back at once.
+    @discardableResult func wakeNeed(_ id: String) -> Bool {
+        guard snoozed.removeValue(forKey: id) != nil else { return false }
+        persist()
+        return true
+    }
+
+    /// True while the card sits in LATER.
+    func isSnoozed(_ c: NeedCard, now: Date = Date()) -> Bool { snoozed[c.id].map { isAsleep(c, $0, now: now) } ?? false }
+
+    /// Every 5 s: 09:00 passed, news on the card, or the card gone ends its snooze for good;
+    /// the rest are lowered to what is left on the card (liveSnoozes).
+    func checkSnoozes() {
+        guard !snoozed.isEmpty, reviewsScanned else { return }
+        let live = liveSnoozes(snoozed, cards: needs, now: Date())
+        if live != snoozed { snoozed = live; persist() }
     }
 
     /// `boss answer`: save (or replace) a factual answer, or `--done` retire one.
@@ -70,16 +108,24 @@ extension Store {
         guard let id = made.id else { reply.send(400, askBody(["error": made.error ?? "bad answer"])); return }
         if id == String(nextAnswer) { nextAnswer += 1 }
         answers = made.answers
-        foldedAnswers.remove(id)   // ponytail: no auto-switch; mgr saves after every factual reply, TASKS would keep jumping
-        if let old = made.retired { foldedAnswers.remove(old) }
+        savedFixChip()   // a re-save can move an answer to another task
+        savedChecked.formIntersection(savedVisible.map(\.id))
         persist()
-        reply.send(200, askBody(made.retired.map { ["id": id, "retired": $0] } ?? ["id": id]))
+        reply.send(200, askBody(["id": id]))
+    }
+
+    /// The SAVED button and ⇧⌘K: the NEEDS YOU window, on its SAVED tab.
+    /// A sheet open on that window keeps its tab: the window only comes forward.
+    func openSaved() {
+        if !(sheetOnNeeds && catalog.open != nil) { needsTab = .saved }
+        openNeedsWindow()
     }
 
     /// × on a card (Alex) or `boss answer --done` (manager).
     func dismissAnswer(_ id: String) {
         answers.removeAll { $0.id == id }
-        foldedAnswers.remove(id)
+        savedChecked.remove(id)
+        savedFixChip()
         persist()
     }
 
@@ -92,8 +138,6 @@ extension Store {
             asks.append(OpenQuestion(id: id, question: q.question, options: q.options, task: nil))
             heldAsks[id] = (p.id, q.question)
         }
-        showQA = true
-        qaPick = nil
         persist()
     }
 
@@ -154,20 +198,20 @@ extension Store {
         persist()
     }
 
-    /// Alex answered `team`'s NEEDS-HUMAN in its tile: the pinned questions about it are answered too.
-    func closeAsks(team: String, answer: String) {
-        let gone = asksClosed(byTeam: team, asks: asks, tasks: tasks.items)
+    /// Alex answered `team`'s NEEDS-HUMAN `question` in its tile: the pin carrying that question is answered too.
+    func closeAsks(team: String, question: String?, answer: String) {
+        let gone = asksClosed(byTeam: team, needsHuman: question, asks: asks, tasks: tasks.items)
         guard !gone.isEmpty else { return }
         asks.removeAll { q in gone.contains { $0.id == q.id } }
         persist()
         for q in gone { _ = typeToManager(askClosedInTileMessage(q, team: team, answer: answer)) }   // dead mgr: still closed
     }
 
-    /// Tasks that left [?]: close questions linked to the task or the team running it.
-    func closeAsks(tasksLeftWaiting left: [TaskItem]) {
+    /// Tasks whose status changed: only done or cancelled closes their linked questions (asksForTaskChange).
+    func closeAsks(taskChanges changes: [(from: TaskStatus, task: TaskItem)]) {
         var closed: [String] = []
-        for t in left {
-            let gone = asks.filter { q in q.isLinked(to: t) || (t.team != nil && q.team == t.team) }
+        for (from, t) in changes {
+            let gone = asksForTaskChange(from: from, to: t, asks: asks, tasks: tasks.items).close
             asks.removeAll { q in gone.contains { $0.id == q.id } }
             for q in gone where !closed.contains(q.id) {
                 closed.append(q.id)

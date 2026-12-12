@@ -12,6 +12,8 @@ enum Viewer: String, Identifiable {
     case answer = "ANSWER"
     case review = "REVIEW"
     case reviewDoc = "DOCUMENT"
+    /// One NEEDS YOU card in a popup (NeedCardSheet, routed in Views.swift: it needs the Store).
+    case needCard = "CARD"
     var id: String { rawValue }
     var isEditor: Bool { self == .editRules || self == .editTasks }
 }
@@ -21,7 +23,11 @@ enum Viewer: String, Identifiable {
 /// to the vault file the editor sheet opened.
 @MainActor @Observable
 final class Catalog {
-    var open: Viewer?
+    var open: Viewer? {
+        didSet { if open != oldValue { onSheetOpen() } }
+    }
+    /// The NEEDS YOU card the card popup shows (its id; the card is read live from the Store).
+    var needCardID: String?
     var rules: [(title: String, path: String, text: String?)] = []
     /// Each listed skill and what it does in a Boss session, on ones first.
     var skills: [(skill: SkillInfo, mode: SkillMode)] = []
@@ -75,6 +81,8 @@ final class Catalog {
     /// False when the manager is not running (nothing was typed).
     @ObservationIgnored var sendToManager: (String) -> Bool = { _ in false }
     /// REVIEW comments: (team, item path, note) -> who received it, nil when nobody could. Wired by the Store.
+    /// A sheet appears, changes or closes: the Store picks the window it shows on.
+    @ObservationIgnored var onSheetOpen: () -> Void = {}
     @ObservationIgnored var sendReviewComment: (String, String, String) -> String? = { _, _, _ in nil }
     @ObservationIgnored var commentsFile: URL?
     /// Sent comments per item path (loaded when REVIEW opens), the draft, and which list row has its box open.
@@ -113,6 +121,12 @@ final class Catalog {
         taskAnswered(t)
         answerText = ""
         open = nil
+    }
+
+    /// A NEEDS YOU card click: the card in its popup.
+    func showNeedCard(_ id: String) {
+        needCardID = id
+        open = .needCard
     }
 
     /// Opens the ANSWER sheet. The question comes from the team log's latest
@@ -154,7 +168,7 @@ final class Catalog {
         case .changelog:
             changelog = Bundle.main.url(forResource: "CHANGELOG", withExtension: "md")
                 .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? String(localized: "CHANGELOG.md is not bundled in this build.")
-        case .taskLog, .answer, .review, .reviewDoc: break   // need a task: opened through showLog / showAnswer
+        case .taskLog, .answer, .review, .reviewDoc, .needCard: break   // need a task: opened through showLog / showAnswer
         }
         open = v
         assert(open != nil)
@@ -194,7 +208,8 @@ final class Catalog {
     }
 
     func sendAsk(_ q: OpenQuestion) {
-        guard typedAnswer(answerText) != nil, answerAsk(q, answerText) else { return }
+        guard typedAnswer(answerText) != nil else { return }
+        guard answerAsk(q, answerText) else { return }
         answerText = ""
         open = nil
     }
@@ -356,7 +371,7 @@ struct CatalogSheet: View {
             Rectangle().fill(Theme.border).frame(height: Theme.line)
             footer.padding(8)
         }
-        .frame(width: 760, height: 580)
+        .sheetFrame(760, 580)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
     }
@@ -417,14 +432,14 @@ struct CatalogSheet: View {
             return String(localized: "\(catalog.skills.count) skills · \(on) on · \(catalog.skills.count - on) off")
         case .mcps: return catalog.mcpLoading ? String(localized: "checking…") : String(localized: "\(catalog.mcps.count) servers")
         case .taskLog: return catalog.logTask
-        case .answer, .review, .reviewDoc: return ""
+        case .answer, .review, .reviewDoc, .needCard: return ""
         case .changelog: return AppVersion.label
         }
     }
 
     @ViewBuilder private var content: some View {
         switch viewer {
-        case .editRules, .editTasks, .taskLog, .answer, .review, .reviewDoc:
+        case .editRules, .editTasks, .taskLog, .answer, .review, .reviewDoc, .needCard:
             EmptyView()
         case .changelog:
             MarkdownView(text: catalog.changelog).padding(10)

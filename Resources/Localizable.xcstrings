@@ -202,7 +202,7 @@
     "Accent (needs you)" : {
       "extractionState" : "manual"
     },
-    "Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies at once)" : {
+    "Auto-recover stuck teams (nudges a team stuck 10+ min on an open task, restarts it from its log if the nudge gets no answer, tells the manager; applies when you press SAVE, no restart)" : {
       "extractionState" : "manual"
     },
     "Put it back in REVIEW" : {
@@ -1261,9 +1261,6 @@
     "peekaboo…" : {
       "extractionState" : "manual"
     },
-    "question waiting" : {
-      "extractionState" : "manual"
-    },
     "read-only" : {
       "extractionState" : "manual"
     },
@@ -1427,6 +1424,111 @@
       "extractionState" : "manual"
     },
     "questions, answers and documents" : {
+      "extractionState" : "manual"
+    },
+    "NEXT" : {
+      "extractionState" : "manual"
+    },
+    "BACK TO NOW" : {
+      "extractionState" : "manual"
+    },
+    "LATER" : {
+      "extractionState" : "manual"
+    },
+    "Nothing left on this card." : {
+      "extractionState" : "manual"
+    },
+    "Snooze until 09:00, or until something new lands on this card" : {
+      "extractionState" : "manual"
+    },
+    "WAITING" : {
+      "extractionState" : "manual"
+    },
+    "“%@” went to %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "RESUME went to %@: %@" : {
+      "extractionState" : "manual"
+    },
+    "Ticked %@ as reviewed" : {
+      "extractionState" : "manual"
+    },
+    "Task: %@" : {
+      "extractionState" : "manual"
+    },
+    "1 document from %@" : {
+      "extractionState" : "manual"
+    },
+    "%lld documents from %@" : {
+      "extractionState" : "manual"
+    },
+    "%lld OF %lld" : {
+      "extractionState" : "manual"
+    },
+    " · you parked these" : {
+      "extractionState" : "manual"
+    },
+    "ANSWER NOW" : {
+      "extractionState" : "manual"
+    },
+    "ASKS YOU" : {
+      "extractionState" : "manual"
+    },
+    "TO READ" : {
+      "extractionState" : "manual"
+    },
+    "ON HOLD" : {
+      "extractionState" : "manual"
+    },
+    "WAITING ON OTHERS" : {
+      "extractionState" : "manual"
+    },
+    "EARLIER" : {
+      "extractionState" : "manual"
+    },
+    "TODAY" : {
+      "extractionState" : "manual"
+    },
+    "YESTERDAY" : {
+      "extractionState" : "manual"
+    },
+    "Answers %@ gives you in chat are kept here until you dismiss them. Open this tab any time with SAVED or ⇧⌘K." : {
+      "extractionState" : "manual"
+    },
+    "No answer under this filter." : {
+      "extractionState" : "manual"
+    },
+    "No answer matches “%@”." : {
+      "extractionState" : "manual"
+    },
+    "Dismissed 1 answer." : {
+      "extractionState" : "manual"
+    },
+    "Dismissed %lld answers." : {
+      "extractionState" : "manual"
+    },
+    "No card matches “%@”." : {
+      "extractionState" : "manual"
+    },
+    "No card under this chip." : {
+      "extractionState" : "manual"
+    },
+    "Pins from %@ with no team" : {
+      "extractionState" : "manual"
+    },
+    "Email pins" : {
+      "extractionState" : "manual"
+    },
+    "Search %lld cards" : {
+      "extractionState" : "manual"
+    },
+    "Search cards" : {
+      "extractionState" : "manual"
+    },
+    "%lld OF %lld CARDS" : {
+      "extractionState" : "manual"
+    },
+    "Search NEEDS YOU" : {
       "extractionState" : "manual"
     }
   },

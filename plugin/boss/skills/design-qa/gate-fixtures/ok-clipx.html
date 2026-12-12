@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wide decoration hidden by overflow-x (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+html, body { overflow-x: hidden; } .blob { width: 1600px; height: 40px; background: #e3d6b8; } .tile2 { position: relative; } .tile2::before, .tile2::after { content: ''; position: absolute; top: 50%; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; transform: translateY(-50%); } .tile2::before { left: 0; border-left: 6px solid #f3ebd8; } .tile2::after { right: 0; border-right: 6px solid #f3ebd8; }
+</style>
+</head>
+<body>
+<h1>Wide decoration hidden by overflow-x</h1>
+<p>Expect PASS: body has overflow-x hidden, and a wide blurred decoration runs past the edge (no sideways scroll, no text cut). A tile has CSS notch triangles.</p>
+<div class="blob"></div><div class="card tile2">Tile with notches</div>
+</body>
+</html>

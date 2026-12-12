@@ -4,6 +4,140 @@ All notable changes to Claude Boss. Newest first.
 
 ## [Unreleased]
 
+## [0.14.43] - 2026-12-07
+
+### Added
+- The NEEDS YOU tab gets the SAVED tab's search box (⌘F) and filter chips: search looks in each card's title, questions, notes and options; chips show ALL, one team, MAIL (email pins) or MGR (the manager's own pins). The lanes, the card on screen, UP NEXT, ↑↓ and S / L / SEND stay inside the filter.
+
+## [0.14.42] - 2026-12-03
+
+### Added
+- A **SAVED n** button beside NEEDS YOU, and Day > Saved Answers (⇧⌘K), open the NEEDS YOU window straight on its SAVED tab. When the manager column is too narrow for both buttons beside the links, they get a line of their own, so NEEDS YOU stays readable.
+- The SAVED tab is now a list and a reader: one line per answer, grouped by day (PINNED first), with the answer you click shown in full beside it (links with COPY, COPY ANSWER, PIN, DISMISS). Drag the line between them to give the list more room.
+- Search (⌘F) looks in questions and answers; chips show ALL, PINNED or one task's answers.
+- Check several answers (the box, ⌘-click, ⇧-click, ⌘A for all listed) and PIN or DISMISS them at once. UNDO (⌘Z) brings a dismiss back. Keys: ↑↓ move, P pin, ⌫ dismiss, Esc uncheck.
+- `boss answer --find <words>` lets the manager look up a saved answer without reading them all.
+
+### Changed
+- Saved answers no longer stop at 50: they stay until you dismiss them, and the list stays quick with a thousand of them.
+
+## [0.14.41] - 2026-12-03
+
+### Changed
+- The bottom TASKS / NEEDS YOU / SAVED panel is gone, so the manager terminal gets its height back. The NEEDS YOU button is always in the EDIT RULES row and opens the NEEDS YOU window, with the tabs NEEDS YOU, TASKS and SAVED. The SETTINGS toggle for the window is gone.
+- In a narrow manager column the button shrinks to its number, and then the links take two lines, split between links.
+
+### Removed
+- WALK ALL (⇧⏎) and ANSWER ALL. The NEEDS YOU window's one-card-at-a-time queue replaces them.
+
+### Fixed
+- Sheets opened from the NEEDS YOU window (the card popup, ANSWER, LOG, REVIEW) fit inside it, even at its 640 pt minimum.
+- A click in the NEEDS YOU window, or in the manager column's links, no longer closes a sheet that is open in the other window.
+
+## [0.14.40] - 2026-12-03
+
+### Added
+- Email pins now leave NEEDS YOU by themselves once you archive their thread in Gmail. While mail pins are open, each email-watch run checks only those threads' labels (no subject or body is read) and the app closes a pin whose thread is no longer in the inbox; the manager is told "closed: archived in Gmail". Anything unclear (a failed check, a missing thread, an old result) leaves the pin open. Snoozing a thread in Gmail also takes it out of the inbox, so it closes the pin too.
+
+### Changed
+- The email-watch module in the repo now matches the installed copy (module 1.0.2): the thread-id check against Gmail's own results and the from+subject backstop are part of it, so an update no longer rolls them back.
+
+## [0.14.39] - 2026-12-03
+
+### Added
+- `boss log <team> "<line>"` appends a timestamped line (`- HH:MM <line>`) to a team's log, under today's `## YYYY-MM-DD` heading (added when the last heading is not today's, so a line never lands inside the plan or the review list). Any session can run it; it writes only inside the Logs folder and refuses symlinks and hard links.
+- `boss ask --note '<markdown>'` now works on a new question too, not only with `--followup`: the answer sheet and NEEDS YOU card show it under NOTE above the question.
+
+## [0.14.38] - 2026-12-03
+
+### Fixed
+- Answering a team's NEEDS-HUMAN in its tile no longer closes the team's other pinned questions. Only the pin whose question carries that NEEDS-HUMAN text (its whole text or its first line, at least 12 letters) closes; every other pin for the team or its tasks stays open, including a [?] task's pin made with `--task` only.
+- A task status change closes only the pins linked to that task, and only when the task is set done or cancelled (from any status). A [?] task going back to [/] or [ ] keeps them. A pin linked by `--team` alone closes only when the finished task was [/] or [?] and no other task on that team is; cancelling a backlog line never closes it.
+- `boss task --status` now prints which linked questions the change closes and which it keeps.
+
+## [0.14.37] - 2026-12-03
+
+### Fixed
+- SETTINGS no longer cuts off at a large TEXT size. The title stays at the top, CANCEL and SAVE stay at the bottom, and the options in between scroll, so every option and the buttons can always be reached. A SAVE error now shows right above the buttons.
+- The Auto-recover and NEEDS YOU window toggles now say "applies when you press SAVE, no restart" instead of "applies at once": ticking them changes nothing until you press SAVE.
+
+## [0.14.36] - 2026-12-03
+
+### Added
+- boss:design-qa has a new mandatory polish review. Before a page goes to you, a brand-new agent sees only crops of each component plus one line on what the component is for, and answers PASS or FAIL to "does this look finished, like a shipped product?". It checks that elements connect to what they belong to (marks to their axis, labels to their items), that alignment is consistent, that there are no stagger or second-row hacks, and that nothing dangles or floats. A FAIL blocks done the same way the geometry gate does: the team fixes and re-runs until PASS, and after 3 runs it asks mgr. Reports show `POLISH: PASS (...)` next to the gate's RESULT line. boss:mockup, boss:explainer and boss:review-page require it too.
+
+## [0.14.35] - 2026-12-03
+
+### Added
+- NEEDS YOU window (trial, off by default): switch on SETTINGS > "NEEDS YOU window" and a **NEEDS YOU n** button appears at the right of the EDIT RULES row. It counts what needs you now (not LATER, not [?] tasks you parked "on hold", not cards waiting on others) and is red while anything waits. It opens a separate window with one card at a time: the question large, its options numbered, an answer box, and the queue beside it in lanes (ANSWER NOW, MAIL, ASKS YOU, TO READ, LATER, ON HOLD, WAITING ON OTHERS). Keys: 1-9 pick, Return sends (or answers a [?] task, or opens the documents), S skip, L later, O open the card, R resume, X tick the first document reviewed, ↑↓ move, Esc leaves the answer box. Tabs TASKS and SAVED show the task list and saved answers there too. A new question turns the button red and joins the queue; it never pops the window up or swaps the card you are on. The bottom panel stays as it is.
+## [0.14.34] - 2026-12-01
+
+### Fixed
+- Community copy (maintainer tooling only, not in the app): the release gate now also refuses a work brand name that a new test fixture used, and the scrub replaces it with a neutral one. The release steps keep the full install-test log.
+
+## [0.14.33] - 2026-11-30
+
+### Changed
+- NEEDS YOU: a click on a card opens it in a popup (760 wide, narrower in a narrow window) instead of unfolding it inside its narrow bucket. The popup shows each pinned question with its options and their explanations, its own answer box and SEND, the [?] line with RESUME / ANSWER…, and REVIEW n DOCS…, OPEN LOG and LATER. CLOSE or Esc goes back to the list, where cards stay compact rows and the last one opened is marked (L snoozes it).
+- WALK ALL ⇧⏎ now goes card by card in that same popup, with SKIP and NEXT (⌘↩). A review or answer sheet opened from a card in the walk goes back to the card on CLOSE, CANCEL or Esc.
+- NOW, LATER and WAITING ON OTHERS sit side by side only when the manager column is 900 pt or wider; below that they stack.
+
+## [0.14.32] - 2026-11-30
+
+### Added
+- NEEDS YOU: **WALK ALL ⇧⏎** (above NOW; or ⇧⏎ once a card click has taken the keyboard out of the terminal) goes through every NOW card under the current chip, one item at a time, in the sheet that already handles it: each pinned question in the answer sheet (SEND or SKIP), the card's documents in the REVIEW sheet (NEXT), and a [?] task with no question in the ANSWER… sheet. The header shows where you are (`3 OF 9`). Items handled elsewhere drop out, and new ones join in card order. CANCEL or Esc stops, and the end shows how many you handled and skipped. What you typed into a card comes along into its sheet. ANSWER ALL stays as before.
+
+## [0.14.31] - 2026-11-30
+
+### Added
+- NEEDS YOU has a **LATER** bucket. **LATER** on an open card (or **L**, after a card click has taken the keyboard out of the terminal) snoozes it until the next 09:00. It comes back sooner when something new lands on it: a new pinned question, a new document to review, or its task asking you again. Answering or ticking what is already there keeps it in LATER. **BACK TO NOW** brings it back by hand. Snoozes survive a relaunch, and the chips count NOW and LATER together. In a wide manager column NOW, LATER and WAITING ON OTHERS sit side by side.
+
+## [0.14.30] - 2026-11-30
+
+### Changed
+- The Q&A tab is now **NEEDS YOU**, next to TASKS and **SAVED** (the old ANSWERS). NEEDS YOU shows one card per task: its pinned questions, its documents to review and its [?] line together, instead of the same task showing up in several places. Each card has one kind, its strongest need: MAIL, DECIDE, BLOCKED or REVIEW. Chips on top (ALL, DECIDE, REVIEW, MAIL, BLOCKED) count the cards on you and filter them; ALL is the number on the tab. Cards sit in **NOW** (on you) and **WAITING ON OTHERS** ([?] tasks that wait on someone else), side by side in a wide manager column and stacked in a narrow one.
+- Click a card to unfold it and answer each pinned question right there: its option cards, a text box and its own SEND, which sends exactly what the answer sheet sends and leaves the card's other questions open. SHEET opens the full answer sheet (with what you typed), REVIEW n DOCS… the review sheet, OPEN LOG the team log; a [?] card keeps RESUME and ANSWER…. ANSWER ALL still walks every pinned question in turn.
+
+## [0.14.29] - 2026-11-30
+
+### Added
+- Teams' design QA (boss:design-qa) now has a mandatory geometry gate. Before a team may report a page, the gate opens it at a real 390 px phone width and at 1440 px and checks every arrow: the line must start at its box, the tip must stop just before the next box (not inside, under or far from it, and the line must not poke past it), the arrowhead must be big enough, not cut off, not covered, pointing the right way and centred. It also checks for text running out of its box or cut off, boxes overlapping, and pages that scroll sideways or lay out wider than a phone. Any failure prints a zoomed picture of the spot, and the page is not done until all four counts read 0/0/0/0. Mockups, explainers and review pages all point to it. This catches the broken arrows that reached review pages twice (a tiny arrowhead jammed into the next card's border).
+
+## [0.14.28] - 2026-11-25
+
+### Fixed
+- Teams' design QA (boss:design-qa) now takes real phone screenshots at 390 px. Headless Chrome could not go below 500 px, so "phone" shots were a cropped 500 px layout with text cut off on the right. A new screenshot script uses Chrome's phone emulation (390 px, touch), shoots each width in light and in dark, and always closes Chrome afterwards. The dark shot uses the page's own dark mode, the way your Mac shows it in Dark mode, so a page that stays light shows light.
+
+## [0.14.27] - 2026-11-22
+
+### Fixed
+- The idle Clawd mascot stays inside its own slot. In the "strolling…" scene he used to walk past the end of his ground line and over the next slot or the LEADERBOARD stats panel; he now turns around on his own ground, and every mascot scene (and the top-bar hammering Clawd) is clipped to its area at any window size.
+
+## [0.14.26] - 2026-11-18
+
+### Added
+- Q&A: **ANSWER ALL** above the pinned questions opens them one after another in the answer sheet, in list order, with the position in the header (`3 OF 7`). SEND or **SKIP** opens the next (skipped ones stay pinned); CANCEL or Esc stops. At the end the sheet shows how many you answered and skipped, then closes.
+
+## [0.14.25] - 2026-11-18
+
+### Changed
+- Release tooling only, no app change: the public community copy points at its new repo location, and it ships its own secret-scanner ignore file for the two fake test keys, so its history scans clean.
+
+## [0.14.24] - 2026-11-18
+
+### Changed
+- Review pages have text-size buttons (A- / A / A+) at the top right instead of the Dark/Light button, which no longer changed anything now that pages are always light. The size grows text and page width together, like Cmd+, and is remembered across review pages. The readable-text skill (version 4) and the review-page skill add the buttons to every new review page.
+
+## [0.14.23] - 2026-11-18
+
+### Fixed
+- Review pages stay light (warm paper) when the Mac is in Dark mode. The readable-text and review-page skills no longer add a rule that follows the system dark mode, which had turned pages dark while their own cards stayed light and unreadable. A page's own Dark button still works.
+
+## [0.14.22] - 2026-11-18
+
+### Changed
+- Release tooling only, no app change: the public community copy's install check no longer fails on usage history left on the test machine by other test runs.
+
 ## [0.14.21] - 2026-11-18
 
 ### Added

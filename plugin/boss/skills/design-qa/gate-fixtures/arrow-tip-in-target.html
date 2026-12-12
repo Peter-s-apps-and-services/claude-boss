@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrow tip inside the next card (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+
+</style>
+</head>
+<body>
+<h1>Arrow tip inside the next card</h1>
+<p>Expect FAIL arrows/tip-in-target: the tip runs 8 px into the card below.</p>
+<ol>
+<li class="card"><h2>Step one</h2><p>Copy the text and paste it.</p></li>
+<li class="conn" aria-hidden="true"><svg width="24" height="48" viewBox="0 0 24 48" style="overflow: visible"><line x1="12" y1="0" x2="12" y2="44" stroke="#8f7b57" stroke-width="3"/><polygon points="4,42 20,42 12,56" fill="#8f7b57"/></svg></li>
+<li class="card"><h2>Step two</h2><p>Check the badge on the dashboard.</p></li>
+</ol>
+</body>
+</html>

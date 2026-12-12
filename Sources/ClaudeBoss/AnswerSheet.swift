@@ -19,9 +19,10 @@ struct AnswerSheet: View {
         let headline = ask?.question ?? waiting?.what ?? ""
         let body = ask == nil ? catalog.question?.body ?? "" : ""
         let options = ask?.options ?? catalog.question?.options ?? []
-        let title: LocalizedStringKey = ask.map { "Q\($0.id) · QUESTION FOR YOU" } ?? "TASK \(task?.ref ?? "?") · ANSWER"
+        let title: String = ask.map { q in String(localized: "Q\(q.id) · QUESTION FOR YOU") }
+            ?? String(localized: "TASK \(task?.ref ?? "?") · ANSWER")
         VStack(alignment: .leading, spacing: 0) {
-            Header(title: title, trailing: task?.team ?? "")
+            Header(verbatim: title, trailing: task?.team ?? "")
             VStack(alignment: .leading, spacing: 10) {
                 if let t = task {
                     (ask == nil ? Text(verbatim: t.title) : Text("Task \(t.ref): \(t.title)")).font(Theme.mono(13, .bold))
@@ -31,7 +32,7 @@ struct AnswerSheet: View {
                     .foregroundStyle(forUser ? Theme.accent : Theme.mute)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        if let q = ask, q.asked != nil || q.note != nil { FollowupBlock(asked: q.asked, note: q.note) }
+                        if let q = ask, q.asked != nil || q.note != nil { FollowupBlock(asked: q.asked, note: q.note, followup: q.followup != nil) }
                         // The question box hugs its text; the whole column scrolls when it is long.
                         VStack(alignment: .leading, spacing: 10) {
                             if !headline.isEmpty {
@@ -93,7 +94,7 @@ struct AnswerSheet: View {
                 }
             }.padding(10)
         }
-        .frame(width: 680, height: 680)
+        .sheetFrame(680, 680)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
     }
@@ -104,6 +105,8 @@ struct AnswerSheet: View {
 struct FollowupBlock: View {
     let asked: String?
     let note: String?
+    /// False for a new question's `--note`: then the note is context, not an answer.
+    var followup = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -114,7 +117,7 @@ struct FollowupBlock: View {
             }
             if let n = note {
                 // Alone, a bare "ANSWER" would read as an answer to the question below it.
-                Text(asked == nil ? "ANSWER TO YOUR EARLIER QUESTION" : "ANSWER").font(Theme.mono(10, .heavy))
+                Text(asked != nil ? "ANSWER" : followup ? "ANSWER TO YOUR EARLIER QUESTION" : "NOTE").font(Theme.mono(10, .heavy))
                     .foregroundStyle(Theme.mute).padding(.top, asked == nil ? 0 : 8)
                 MarkdownView(text: n)
                 ForEach(answerLinks(n), id: \.self) { link in LinkRow(link: link) }

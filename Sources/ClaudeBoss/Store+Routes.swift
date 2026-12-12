@@ -48,6 +48,11 @@ extension Store {
         case ("GET", "/api/asks"): reply.send(200, encode(asks))
         case ("POST", "/api/answer"): answerRoute(req.body, reply)
         case ("GET", "/api/answers"): reply.send(200, encode(answers))
+        case ("POST", "/api/answers/find"):
+            guard let q = (try? JSONDecoder().decode([String: String].self, from: req.body))?["query"] else {
+                reply.send(400, errorBody("expected JSON {query}")); return
+            }
+            reply.send(200, encode(findAnswers(answers, query: q)))
         case ("POST", "/api/peek"): peek(req.body, reply)
         case ("POST", "/api/action"): action(req.body, reply)
         case ("GET", "/api/snapshot"): snapshot(reply)
@@ -125,7 +130,7 @@ extension Store {
         if p.hook_event_name == "UserPromptSubmit" {
             s.courier.promptSubmitted(p.prompt)
             // Typed straight into the terminal while the question was open (buttons report themselves).
-            if asked != nil, isUserPrompt(p.prompt) { s.onAnswered?(s, p.prompt ?? "") }
+            if asked != nil, isUserPrompt(p.prompt) { s.onAnswered?(s, asked, p.prompt ?? "") }
             s.question = nil
         }
         // So an open question survives a relaunch. UserPromptSubmit always saves: a YES/NO click
@@ -344,7 +349,7 @@ extension Store {
     /// terminal's real colors.
     private func snapshot(_ reply: Reply) {
         // A window that is not on screen (launched in the background) still draws into a cache: `visible` says which.
-        let tops = NSApp.windows.filter { $0.sheetParent == nil && $0.contentView != nil }
+        let tops = NSApp.windows.filter { $0.sheetParent == nil && $0.contentView != nil && !isNeedsWindow($0) }
         guard let main = tops.first(where: \.isVisible) ?? tops.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
               let view = (main.attachedSheet ?? main).contentView,
               let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
@@ -378,24 +383,32 @@ extension Store {
     /// `boss task`: edits one Tasks.md line by ID, or adds one; in place on the fresh text (append-safe).
     private func taskRoute(_ body: Data, _ reply: Reply) {
         guard let e = try? JSONDecoder().decode(TaskEdit.self, from: body) else { reply.send(400, errorBody("bad task edit")); return }
-        var line = ""
+        var line = "", pins: [String] = []
         do {
             try rewriteInPlace(files.paths.tasks) { text in
                 let r = try applyTaskEdit(text, e)
                 line = r.line
+                // On a status change: which linked pins the Tasks.md watcher closes, and which stay open.
+                // Old line by the edit's ref (as the watcher, it may lack an ID yet); new one from the whole file (real number).
+                let after = parseTasks(r.text).items
+                if let ref = e.ref, let old = findTask(ref, in: parseTasks(text).items),
+                   let k = parseTasks(line).items.first?.key, let new = after.first(where: { $0.key == k }), new.status != old.status {
+                    pins = taskPinNotes(asksForTaskChange(from: old.status, to: new, asks: asks, tasks: after))
+                }
                 return r.text == text ? nil : r.text
             }
-            reply.send(200, taskReply(line))
+            reply.send(200, taskReply(line, pins: pins))
         } catch let error as TaskEditError { reply.send(400, errorBody(error.description)) }
         catch { reply.send(500, errorBody("could not write Tasks.md: \(error.localizedDescription)")) }
     }
 
-    private struct TaskReply: Codable { let line: String; var log: String?; var review: [String]?; var hint: String? }
+    private struct TaskReply: Codable { let line: String; var questions: [String]?; var log: String?; var review: [String]?; var hint: String? }
 
     /// A task set done whose team log still has unticked review lines lists them, so mgr ticks
     /// the ones Alex no longer needs in the same step (they stay in REVIEW otherwise).
-    private func taskReply(_ line: String) -> Data {
+    private func taskReply(_ line: String, pins: [String] = []) -> Data {
         var r = TaskReply(line: line)
+        if !pins.isEmpty { r.questions = pins }
         let p = files.paths
         if let t = parseTasks(line).items.first, t.status == .done,
            let path = taskLogPath(team: t.team, p), let text = try? String(contentsOfFile: path, encoding: .utf8) {

@@ -593,7 +593,7 @@ private let sid = "0ab49288-a888-42a8-abc2-ce6edbdf7db5"
 @Test func importListFiltersByTitleAndFolder() {
     let now = Date()
     let a = PastSession(id: "a", dir: "/x/claude-boss", title: "Fix the Import sheet", lastActivity: now)
-    let b = PastSession(id: "b", dir: "/x/gemini-url", title: "Résumé café 日本", lastActivity: now)
+    let b = PastSession(id: "b", dir: "/x/gemini-notes", title: "Résumé café 日本", lastActivity: now)
     #expect(filterSessions([a, b], query: "") == [a, b])
     #expect(filterSessions([a, b], query: "   ") == [a, b])
     #expect(filterSessions([a, b], query: "import") == [a])

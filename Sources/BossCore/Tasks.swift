@@ -235,6 +235,15 @@ public func tasksLeftWaiting(old: [TaskItem], new: [TaskItem]) -> [TaskItem] {
     }
 }
 
+/// Tasks whose status changed between two reads of Tasks.md (matched by ID, else title), with the old status.
+public func taskStatusChanges(old: [TaskItem], new: [TaskItem]) -> [(from: TaskStatus, task: TaskItem)] {
+    new.compactMap { t in
+        guard let o = old.first(where: { o in o.key != nil && t.key != nil ? o.key == t.key : o.title == t.title }),
+              o.status != t.status else { return nil }
+        return (o.status, t)
+    }
+}
+
 /// Spawn --task text vs a Tasks.md title: case, spacing and a trailing ^id do not matter.
 public func sameTask(_ a: String, _ b: String) -> Bool {
     func norm(_ s: String) -> String {

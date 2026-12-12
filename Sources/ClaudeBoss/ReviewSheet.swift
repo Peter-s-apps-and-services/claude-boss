@@ -24,10 +24,12 @@ extension Store {
         reviewScan.running = true
         let (p, items, names) = (files.paths, tasks.items, teams.map(\.spec.name))
         Task.detached(priority: .utility) {
-            let counts = countUnreviewed(items, p)
+            let (counts, notes) = countUnreviewed(items, p)
             let plans = readPlans(names, p)
             await MainActor.run {
                 if counts != self.unreviewed { self.unreviewed = counts }
+                if notes != self.reviewNotes { self.reviewNotes = notes }
+                self.reviewsScanned = true
                 let history = advancePlanHistories(self.planHistory, old: self.plans, new: plans, names: names, now: Date())
                 if history != self.planHistory { self.planHistory = history }
                 if plans != self.plans { self.plans = plans }
@@ -52,15 +54,19 @@ private func readPlans(_ names: [String], _ p: BossPaths) -> [String: PlanProgre
 }
 
 /// The file reads behind `scanReviews`; runs off the main actor.
-private func countUnreviewed(_ items: [TaskItem], _ p: BossPaths) -> [String: ReviewCount] {
+/// Also each team's first open note (the NEEDS YOU window's TO READ headline).
+private func countUnreviewed(_ items: [TaskItem], _ p: BossPaths) -> ([String: ReviewCount], [String: String]) {
     var counts: [String: ReviewCount] = [:]
+    var notes: [String: String] = [:]
     for team in Set(items.compactMap(\.team)) {
         guard let path = taskLogPath(team: team, p),
               let text = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
-        let n = ReviewCount(parseReview(text, user: p.user, home: realHome).filter { isReviewable($0.path, home: realHome) }, user: p.user)
+        let open = parseReview(text, user: p.user, home: realHome).filter { isReviewable($0.path, home: realHome) }
+        let n = ReviewCount(open, user: p.user)
         if n.open > 0 { counts[team] = n }
+        if let first = open.first(where: { !$0.reviewed && !$0.note.isEmpty }) { notes[team] = first.note }
     }
-    return counts
+    return (counts, notes)
 }
 
 extension Catalog {
@@ -187,7 +193,7 @@ struct ReviewSheet: View {
         let hidden = catalog.reviewItems.filter { !isReviewable($0.path, home: realHome) }
         let waiting = openable.filter { !$0.reviewed }
         VStack(spacing: 0) {
-            Header(title: "TASK \(task.ref) · REVIEW \(waiting.count)", trailing: task.team ?? "")
+            Header(verbatim: String(localized: "TASK \(task.ref) · REVIEW \(waiting.count)"), trailing: task.team ?? "")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     Text(task.title).font(Theme.mono(13, .bold)).padding(10)
@@ -238,7 +244,7 @@ struct ReviewSheet: View {
                     .keyboardShortcut(.cancelAction)
             }.padding(10)
         }
-        .frame(width: 720, height: 560)
+        .sheetFrame(720, 560)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
     }
@@ -402,7 +408,7 @@ struct ReviewDocSheet: View {
                     .keyboardShortcut(.cancelAction)
             }.padding(10)
         }
-        .frame(width: 760, height: 620)
+        .sheetFrame(760, 620)
         .background(Theme.paper)
         .foregroundStyle(Theme.ink)
     }

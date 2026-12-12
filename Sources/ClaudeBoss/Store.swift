@@ -122,7 +122,11 @@ final class Store {
     /// `boss ask-run` requests waiting for Alex's click; the first one is on screen.
     var runQueue: [PendingRun] = []
     /// `boss ask` questions waiting for Alex (Q&A tab, QUESTIONS); kept in state.json.
-    var asks: [OpenQuestion] = [] { didSet { if asks.isEmpty { qaPick = nil } } }   // none open: back to ANSWERS
+    var asks: [OpenQuestion] = [] {
+        didSet {
+            if !needDrafts.isEmpty { needDrafts = needDrafts.filter { d in asks.contains { $0.id == d.key } } }
+        }
+    }
     @ObservationIgnored var nextAsk = 1
     /// Alex's replies to the last answered pins (`boss ask --followup` shows them as "You asked").
     @ObservationIgnored var askReplies: [String: String] = [:]
@@ -133,13 +137,43 @@ final class Store {
     /// `boss answer` answers in the Q&A tab, newest first.
     var answers: [SavedAnswer] = []
     @ObservationIgnored var nextAnswer = 1
-    /// Bottom of the manager column: the task list or the Q&A tab.
-    var showQA = false
-    /// Q&A sub-tab Alex clicked; nil = QUESTIONS while any are open, else ANSWERS.
-    var qaPick: Bool?
-    var qaAnswersTab: Bool { qaPick ?? asks.isEmpty }
-    /// Answer cards folded to their question line.
-    var foldedAnswers: Set<String> = []
+    /// Answers typed into NEEDS YOU cards, per pin id, until sent.
+    var needDrafts: [String: String] = [:]
+    /// NEEDS YOU window (NeedsWindow.swift): the card on screen (nil: the first in the queue), cards skipped
+    /// with S (to the end of their lane), what was typed per card, the tab, and the last SENT line.
+    var needsCurrent: String?
+    var needsSkipped: [String] = []
+    var needsTyped: [String: String] = [:]
+    var needsTab = NeedsTab.needs
+    var needsToast: String?
+    /// Bumped when Alex moves to another card (send, skip, later, ↑↓, a click): the window takes the keys back from a text box.
+    var needsMoved = 0
+    /// NEEDS YOU search (⌘F) and team chip (nil: ALL): they narrow the lanes, the card on screen, UP NEXT and ↑↓ / S / L.
+    var needsQuery = ""
+    var needsTeam: String?
+    var needsFocusSearch = 0
+    /// A catalog sheet opened while the NEEDS YOU window was in front shows on that window, not the main one.
+    var sheetOnNeeds = false
+    /// The first open review note per team: the TO READ headline.
+    var reviewNotes: [String: String] = [:]
+    /// Opens (or brings forward) the NEEDS YOU window; set by the manager column, which has openWindow.
+    @ObservationIgnored var openNeedsWindow: () -> Void = {}
+    /// NEEDS YOU cards in LATER (L), by card id; kept in state.json.
+    var snoozed: [String: Snooze] = [:]
+    /// Set after the first review scan: until then a card with only documents looks gone.
+    @ObservationIgnored var reviewsScanned = false
+    /// SAVED tab (SavedView.swift): search text, chip, the answer in the reader, checked answers,
+    /// the ⇧-click anchor, the list column's width (0: the default), the last bulk dismiss (UNDO), and a ⌘F bump.
+    var savedQuery = ""
+    var savedChip = SavedChip.all
+    var savedPicked: String?
+    var savedChecked: Set<String> = []
+    @ObservationIgnored var savedAnchor: String?
+    var savedListWidth: CGFloat = 0
+    @ObservationIgnored var savedDragStart: CGFloat?
+    @ObservationIgnored var savedCursorPushed = false
+    var savedUndo: SavedUndo?
+    var savedFocusSearch = 0
     /// Read-only rules / skills / MCP viewers (observable on its own).
     @ObservationIgnored let catalog = Catalog()
     /// UPDATE button state (checks origin for a newer VERSION).
@@ -189,6 +223,12 @@ final class Store {
         // START must not spawn a second team while a tile for the task is running but has not logged yet.
         catalog.teamLive = { [weak self] t in
             self?.teams.contains { $0.isAlive && ($0.spec.name == t.team || sameTask($0.spec.task, t.title)) } ?? false
+        }
+        // The window in front decides (a sheet's own window counts as its parent's); with none in front
+        // (a background test instance) it stays as the NEEDS YOU actions set it. Closed: back to the main window.
+        catalog.onSheetOpen = { [weak self] in
+            guard let self else { return }
+            if catalog.open == nil { sheetOnNeeds = false } else if let k = NSApp.keyWindow { sheetOnNeeds = isNeedsWindow(k.sheetParent ?? k) }
         }
         catalog.sendReviewComment = { [weak self] team, path, text in self?.deliverReviewComment(team: team, path: path, text: text) }
         catalog.commentsFile = files.state.deletingLastPathComponent().appendingPathComponent("review-comments.json")
@@ -313,7 +353,7 @@ final class Store {
         nextAsk = max(saved.nextAsk, ((asks.map(\.id) + saved.askReplies.keys).compactMap { Int($0) }.max() ?? 0) + 1)
         answers = saved.answers
         queuePinned = saved.queuePinned
-        showQA = !asks.isEmpty   // open questions waiting: show them first
+        snoozed = saved.snoozed
         nextAnswer = max(saved.nextAnswer, (answers.compactMap { Int($0.id) }.max() ?? 0) + 1)
         afk = saved.afk
         remote = saved.remote
@@ -380,6 +420,7 @@ final class Store {
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.scanUsage()
+                self?.checkSnoozes()
                 // "SENT TO MGR…" falls back to RESUME after the window even if the manager never answered.
                 if var g = self?.catalog.sends, g.prune(.now) { self?.catalog.sends = g }
             }
@@ -422,8 +463,8 @@ final class Store {
         // Only a blocked trust report: a clear (also sent as the process exits) waits for the
         // stuck check's poll, by when an exit has marked the tile exited, never "answered".
         s.onProgramStatus = { [weak self] who in if who.trustBlocked { self?.handleTrust(who) } }
-        s.onAnswered = { [weak self] who, text in
-            if !who.isManager { self?.closeAsks(team: who.spec.name, answer: text) }
+        s.onAnswered = { [weak self] who, question, text in
+            if !who.isManager { self?.closeAsks(team: who.spec.name, question: question, answer: text) }
         }
         assert(s.spec.sessionID == spec.sessionID)
         return s
@@ -641,6 +682,7 @@ final class Store {
         s.answers = answers
         s.nextAnswer = nextAnswer
         s.queuePinned = queuePinned
+        s.snoozed = snoozed
         // Resolved while the worktrees still exist, so removing one later keeps its repo.
         for spec in todaySpecs { _ = repoRoots.root(spec.dir) }
         s.repoRoots = repoRoots.known
@@ -677,7 +719,7 @@ final class Store {
             tasks = parseTasks(try String(contentsOfFile: path, encoding: .utf8))
             let migrated = migrateAskLinks(asks, tasks: tasks.items)
             if migrated != asks { asks = migrated; persist() }
-            closeAsks(tasksLeftWaiting: tasksLeftWaiting(old: old, new: tasks.items))
+            closeAsks(taskChanges: taskStatusChanges(old: old, new: tasks.items))
             notices.clear(prefix: "Cannot read Tasks.md")   // recovered (iCloud sync)
         } catch {
             tasksModified = nil   // retry next tick

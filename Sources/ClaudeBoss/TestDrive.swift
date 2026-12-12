@@ -77,9 +77,21 @@ extension Store {
             guard !catalog.teamLive(t) else { return (409, driveJSON(["error": "the task's tile is running: the sheet hides START"])) }
             catalog.start(t)
             return catalog.sendStatus(t) == .none ? (409, driveJSON(["error": "START not sent (manager not running?)"])) : (200, ok)
-        case "ask-pin":   // question= [options=a|b] [followup=<id> note=<text>]: pins it as `boss ask` would
-            var r = AskRequest(question: fields["question"], options: fields["options"].map(parseAskOptions))
-            r.followup = fields["followup"]; r.note = fields["note"]
+        case "need-open":   // card=<t:<task id> | q:<pin id>>: opens that NEEDS YOU card in its popup (none: closes it)
+            if let c = fields["card"], !needs.contains(where: { $0.id == c }) { return (404, driveJSON(["error": "no card '\(c)'"])) }
+            if let c = fields["card"] { catalog.showNeedCard(c) } else if catalog.open == .needCard { catalog.open = nil }
+        case "need-later", "need-wake":   // card=<id>: the open card's LATER / a LATER card's BACK TO NOW
+            guard let c = fields["card"] else { return (400, driveJSON(["error": "card= needed"])) }
+            guard action == "need-later" ? snoozeNeed(c) : wakeNeed(c) else { return (409, driveJSON(["error": "nothing changed for '\(c)'"])) }
+        case "need-answer":   // id=<pin> text=<answer> [send=1]: fills a card's answer box; send=1 presses its SEND
+            guard let q = asks.first(where: { $0.id == fields["id"] }) else { return (404, driveJSON(["error": "no open question '\(fields["id"] ?? "")'"])) }
+            needDrafts[q.id] = fields["text"] ?? ""
+            if fields["send"] == "1" {
+                guard sendNeedAnswer(q) else { return (409, driveJSON(["error": error ?? "not sent"])) }
+            }
+        case "ask-pin":   // question= [options=a|b] [team=] [task=<id>] [followup=<id> note=<text>]: pins it as `boss ask` would
+            var r = AskRequest(question: fields["question"], options: fields["options"].map(parseAskOptions), team: fields["team"])
+            r.followup = fields["followup"]; r.note = fields["note"]; r.taskID = fields["task"]
             let pinned = pinAsk(r)
             guard let id = pinned.id else { return (400, driveJSON(["error": pinned.error ?? "bad question"])) }
             return (200, driveJSON(["ok": action, "id": id]))
@@ -91,6 +103,11 @@ extension Store {
                 catalog.sendAsk(q)
                 if catalog.open != nil { return (409, driveJSON(["error": error ?? "not sent"])) }
             }
+        case "ask-send":   // text=<answer>: types it into the open question's sheet and presses SEND
+            guard let q = catalog.askItem, catalog.open == .answer else { return (409, driveJSON(["error": "no question sheet open"])) }
+            catalog.answerText = fields["text"] ?? ""
+            catalog.sendAsk(q)
+            if catalog.askItem?.id == q.id, catalog.open != nil { return (409, driveJSON(["error": error ?? "not sent"])) }
         case "hover":
             guard let s = tile() else { return (404, driveJSON(["error": "no tile '\(fields["tile"] ?? "")'"])) }
             guard plans[s.spec.name] != nil else { return (409, driveJSON(["error": "tile '\(s.spec.name)' has no plan to show"])) }
@@ -133,8 +150,8 @@ extension Store {
             guard let s = tile() else { return (400, driveJSON(["error": "click needs tile=<name> or target=done"])) }
             pinPlan(s)
             return (200, driveJSON(["ok": action, "pinned": "\(planPinned)", "expanded": "\(focused === s)"]))
-        case "key":   // key=esc: the main window's Esc (other keys: none wired yet)
-            guard fields["key"] == "esc" else { return (400, driveJSON(["error": "key supports key=esc only"])) }
+        case "key":   // key=esc: the main window's Esc
+            guard fields["key"] == "esc" else { return (400, driveJSON(["error": "key supports key=esc (NEEDS YOU keys: needs-key)"])) }
             escapeKey()
         case "sheet":   // viewer=SKILLS|RULES|MCPS|CHANGELOG [filter=all|on|off]: a manager-column sheet, as its button
             guard let v = Viewer(rawValue: fields["viewer"] ?? ""), !v.isEditor, [.skills, .rules, .mcps, .changelog].contains(v) else {
@@ -161,14 +178,14 @@ extension Store {
         case "width":   // manager=<px>: the manager column's width, live (tiles take the rest); stored like a drag
             guard let w = Double(fields["manager"] ?? ""), w > 0 else { return (400, driveJSON(["error": "width needs manager=<px>"])) }
             // Saved clamped: the test bundle's defaults are shared by every test instance.
-            guard let win = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain })?.frame.width else {
+            guard let win = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain && !isNeedsWindow($0) })?.frame.width else {
                 return (409, driveJSON(["error": "no main window"]))
             }
             managerWidth = ManagerWidth.clamp(w, window: win)
             return (200, driveJSON(["ok": action, "managerWidth": "\(managerWidth)", "window": "\(win)"]))
         case "window":   // width=<px>: the main window's width, clamped to its minimum and the screen (not saved)
             guard let w = Double(fields["width"] ?? "").map(CGFloat.init), w > 0 else { return (400, driveJSON(["error": "window needs width=<px>"])) }
-            guard let win = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain }) else {
+            guard let win = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain && !isNeedsWindow($0) }) else {
                 return (409, driveJSON(["error": "no main window"]))
             }
             var f = win.frame
@@ -203,9 +220,83 @@ extension Store {
         case "update-apply": updater.sheetOpen = false; updater.apply()   // the sheet's UPDATE / RETRY button
         case "update-state":
             return (200, driveJSON(["phase": "\(updater.phase)", "sheet": "\(updater.sheetOpen)", "log": updater.log]))
-        case "shot":
+        case "needs-window":   // open=1|0 [tab=needs|tasks|saved]: the NEEDS YOU window (its button / ⌘W) and its tabs
+            if fields["open"] == "1" { openNeedsWindow() }
+            if fields["open"] == "0" { NSApp.windows.filter(isNeedsWindow).forEach { $0.close() } }
+            if let w = Double(fields["width"] ?? "").map(CGFloat.init), let win = NSApp.windows.first(where: isNeedsWindow) {   // width=<px>, not saved
+                var f = win.frame
+                f.size.width = max(w, win.minSize.width)
+                win.setFrame(f, display: true)
+            }
+            switch fields["tab"] {
+            case nil: break
+            case "needs": needsTab = .needs
+            case "tasks": needsTab = .tasks
+            case "saved": needsTab = .saved
+            default: return (400, driveJSON(["error": "tab must be needs, tasks or saved"]))
+            }
+        case "saved":   // [open=1] [query=] [clear=1] [chip=all|pinned|task:<ref>] [pick=<id>] [check=<id,id>|all|none] [pin=1] [dismiss=1] [undo=1] [list=<px>]: the SAVED tab
+            if fields["open"] == "1" { openSaved() }   // as the SAVED button and ⇧⌘K
+            if let q = fields["query"] { setSavedQuery(q) }
+            if fields["clear"] == "1" { setSavedQuery("") }
+            switch fields["chip"] {
+            case nil: break
+            case "all": savedChip = .all
+            case "pinned": savedChip = .pinned
+            case let c? where c.hasPrefix("task:"): savedChip = .task(String(c.dropFirst(5)))
+            default: return (400, driveJSON(["error": "chip must be all, pinned or task:<ref>"]))
+            }
+            if let id = fields["pick"] { savedPicked = id }
+            switch fields["check"] {
+            case nil: break
+            case "all": savedChecked = Set(savedVisible.map(\.id))
+            case "none": savedChecked = []
+            case let ids?: savedChecked = Set(ids.split(separator: ",").map(String.init))
+            }
+            if let w = Double(fields["list"] ?? "") { savedListWidth = CGFloat(w) }
+            if fields["pin"] == "1" { savedPin(savedTargets) }
+            if fields["dismiss"] == "1" { savedDismiss(savedTargets) }
+            if fields["undo"] == "1" { savedUndoDismiss() }
+            let list = savedVisible
+            return (200, driveJSON(["total": "\(answers.count)", "listed": "\(list.count)", "checked": "\(savedChecked.count)",
+                                    "reader": savedReader(list)?.id ?? "", "undo": "\(savedUndo?.removed.count ?? 0)",
+                                    "pinned": "\(answers.filter(\.isPinned).count)", "tab": "\(needsTab)"]))
+        case "needs-key":   // key=1-9|return|s|l|o|r|x|up|down|esc|p|delete|a|f|z [cmd=1]: typed into the NEEDS YOU window (either tab)
+            let k = fields["key"] ?? ""
+            let codes: [String: (UInt16, String)] = ["return": (36, "\r"), "up": (126, "\u{F700}"), "down": (125, "\u{F701}"), "esc": (53, "\u{1B}"),
+                                                     "s": (1, "s"), "l": (37, "l"), "o": (31, "o"), "r": (15, "r"), "x": (7, "x"),
+                                                     "p": (35, "p"), "delete": (51, "\u{7F}"), "a": (0, "a"), "f": (3, "f"), "z": (6, "z")]
+            guard let (code, chars) = codes[k] ?? (k.count == 1 && ("1"..."9").contains(k) ? (18, k) : nil) else {
+                return (400, driveJSON(["error": "key must be 1-9, return, s, l, o, r, x, up, down, esc, p, delete, a, f or z"]))
+            }
+            guard let w = NSApp.windows.first(where: { isNeedsWindow($0) && $0.isVisible }),
+                  let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: fields["cmd"] == "1" ? .command : [], timestamp: 0, windowNumber: w.windowNumber,
+                                           context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else {
+                return (409, driveJSON(["error": "NEEDS YOU window not open"]))
+            }
+            return needsWindowKey(e) || savedWindowKey(e) ? (200, driveJSON(["ok": action, "hero": needsHero?.id ?? "", "open": catalog.open?.rawValue ?? ""]))
+                                     : (409, driveJSON(["error": "key not taken (text box focused, a sheet up, another tab, or nothing to act on)"]))
+        case "needs-filter":   // [query=] [clear=1] [team=all|<team>] [focus=1]: the NEEDS YOU tab's search box and team chips
+            if let q = fields["query"] { needsQuery = q }
+            if fields["clear"] == "1" { needsQuery = "" }
+            if let t = fields["team"] { needsTeam = t == "all" ? nil : t }
+            if fields["focus"] == "1" { needsFocusSearch += 1 }
+            let w = NSApp.windows.first(where: isNeedsWindow)
+            return (200, driveJSON(["chips": needTeamChips(needs).joined(separator: ","), "team": liveNeedTeam(needsTeam, in: needs) ?? "all",
+                                    "listed": "\(needsFiltered.count)", "total": "\(needs.count)", "now": "\(needsNow)", "hero": needsHero?.id ?? "",
+                                    "lanes": needLaneList.map { "\($0.lane.rawValue) \($0.cards.count)" }.joined(separator: ", "),
+                                    "searchFocused": "\(w?.firstResponder is NSText)"]))
+        case "needs-type":   // text=<answer>: types into the current card's answer box
+            guard let c = needsHero else { return (409, driveJSON(["error": "no card on screen"])) }
+            if let q = c.asks.first { needDrafts[q.id] = fields["text"] ?? "" } else { needsTyped[c.id] = fields["text"] ?? "" }
+        case "needs-state":   // what the window shows: the count, the current card and its headline, the lanes
+            let lanes = needLaneList.map { "\($0.lane.rawValue) \($0.cards.count)" }.joined(separator: ", ")
+            return (200, driveJSON(["now": "\(needsNow)", "hero": needsHero?.id ?? "", "headline": needsHero.map(needHead) ?? "",
+                                    "lanes": lanes, "toast": needsToast ?? "", "sheetOnNeeds": "\(sheetOnNeeds)", "open": catalog.open?.rawValue ?? "",
+                                    "windows": NSApp.windows.filter { $0.isVisible }.map { $0.identifier?.rawValue ?? "?" }.joined(separator: ", ")]))
+        case "shot":   // path=<abs png> [window=needs]: the main window (or the NEEDS YOU window) with its sheets
             guard let path = fields["path"], path.hasPrefix("/") else { return (400, driveJSON(["error": "shot needs an absolute path"])) }
-            return driveShot(path)
+            return driveShot(path, needsWindow: fields["window"] == "needs")
         default: return nil
         }
         return (200, ok)
@@ -213,9 +304,9 @@ extension Store {
 
     /// The main window with its open sheet and popovers drawn over it, rendered in-app (no Screen Recording).
     /// cacheDisplay skips layer backgrounds and terminals may be blank: read terminal text with /api/peek.
-    private func driveShot(_ path: String) -> (Int, Data) {
+    private func driveShot(_ path: String, needsWindow: Bool = false) -> (Int, Data) {
         // The main window can become main; popovers, sheets and tooltips cannot.
-        let tops = NSApp.windows.filter { $0.sheetParent == nil && $0.contentView != nil && $0.canBecomeMain }
+        let tops = NSApp.windows.filter { $0.sheetParent == nil && $0.contentView != nil && $0.canBecomeMain && isNeedsWindow($0) == needsWindow }
         guard let main = tops.first(where: \.isVisible) ?? tops.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
             return (500, driveJSON(["error": "no window"]))
         }
@@ -223,6 +314,7 @@ extension Store {
         let ordered = Array(NSApp.orderedWindows.reversed())
         let others = (ordered + NSApp.windows.filter { w in !ordered.contains { $0 === w } })
             .filter { $0 !== main && $0.isVisible && $0.contentView != nil && $0.frame.intersects(main.frame) }
+            .filter { $0.sheetParent.map { $0 === main } ?? !$0.canBecomeMain }   // its own sheets and popovers, not the other window
         let scale = main.backingScaleFactor, size = main.frame.size
         guard let out = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -335,7 +427,7 @@ extension Store {
         func views(_ v: NSView) -> [NSScrollView] { ((v as? NSScrollView).map { [$0] } ?? []) + v.subviews.flatMap(views) }
         // A sheet can report canBecomeMain: its sheetParent marks it as open too.
         let open = NSApp.windows.filter { $0.isVisible && (!$0.canBecomeMain || $0.sheetParent != nil) }.compactMap { $0.contentView?.superview ?? $0.contentView }
-        let main = NSApp.windows.first { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain }?.contentView
+        let main = NSApp.windows.first { $0.isVisible && $0.sheetParent == nil && $0.canBecomeMain && !isNeedsWindow($0) }?.contentView
         let inOpen = open.flatMap(views)
         var n = 0
         for sv in inOpen.isEmpty ? main.map(views) ?? [] : inOpen {

@@ -34,6 +34,8 @@ final class PixelTicker: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }   // clicks, hover and keys stay with SwiftUI
     static var reduce: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    override init(frame: NSRect) { super.init(frame: frame); clipsToBounds = true }   // macOS 14+ defaults to NO: off-grid pixels would paint over neighbours
+    required init?(coder: NSCoder) { super.init(coder: coder); clipsToBounds = true }
 
     override func viewDidMoveToWindow() {
         timer?.invalidate(); timer = nil
@@ -298,7 +300,7 @@ enum Scenes {
         p.ground(19)
         let period = 72, t = n % period, half = period / 2
         let leg = t < half ? t : period - t              // triangle wave 0...36
-        let x = 4 + leg * 14 / 18
+        let x = 4 + leg / 2                              // 4...22: crab (x-2...x+10) and dust (x-4, x+12) stay on the 36 grid
         let step = (n / 2) % 2
         p.crab(x, 11 - step, armL: step == 0 ? 0 : -1, armR: step == 0 ? -1 : 0, legs: step)
         let behind = t < half ? x - 4 : x + 12            // dust puff trails

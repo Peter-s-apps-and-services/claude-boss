@@ -165,3 +165,57 @@ public func mailOptions(invite: Bool) -> [String] {
            "Ignore::drop it, leave in inbox",
            "Later::keep it, ask again later"]
 }
+
+// MARK: Mail pins archived in Gmail (2026-12-03)
+// The app lists the open mail pins' thread ids in pinned.txt; watch.sh fetches each with get_thread
+// METADATA_ONLY and writes labels.txt; the app closes a pin only when labels.txt says "archived".
+
+/// The Gmail thread id of a `[mail n]` pin: the `id` of queue.jsonl line n, when it looks like one and
+/// the pin's text is exactly what that line pins (a hand-made `[mail n]` question or a rewritten queue: nil).
+public func mailPinThread(_ question: String, queue: String) -> String? {
+    guard question.hasPrefix("[mail "), let r = question.range(of: "] "),
+          let n = Int(question[question.index(question.startIndex, offsetBy: 6)..<r.lowerBound]),
+          queueAsk(queue: queue, line: n).ask?.question == question else { return nil }
+    let lines = queue.split(separator: "\n", omittingEmptySubsequences: false)
+    guard n >= 1, n <= lines.count,
+          let obj = try? JSONSerialization.jsonObject(with: Data(lines[n - 1].utf8)) as? [String: Any],
+          let id = obj["id"] as? String, isGmailID(id) else { return nil }
+    return id
+}
+
+func isGmailID(_ s: String) -> Bool {
+    (10...24).contains(s.count) && s.allSatisfy { $0.isASCII && $0.isHexDigit && !$0.isUppercase }
+}
+
+/// pinned.txt: one thread id per line, sorted, no duplicates ("" when no mail pin is open).
+public func mailPinnedFile(_ asks: [OpenQuestion], queue: String) -> String {
+    Set(asks.compactMap { mailPinThread($0.question, queue: queue) }).sorted().map { $0 + "\n" }.joined()
+}
+
+/// Thread ids labels.txt reports archived: first line `ok <epoch>` written within `maxAge` of `now`,
+/// then `<id> archived|inbox` lines. A missing, malformed or stale file reports none.
+public func archivedThreads(_ text: String?, now: Date, maxAge: TimeInterval = 30 * 60) -> Set<String> {
+    guard let lines = text?.split(whereSeparator: \.isNewline), let head = lines.first else { return [] }
+    let h = head.split(separator: " ")
+    guard h.count == 2, h[0] == "ok", let t = Double(h[1]) else { return [] }
+    let age = now.timeIntervalSince1970 - t
+    guard age >= -60, age <= maxAge else { return [] }
+    var out: Set<String> = []
+    for l in lines.dropFirst() {
+        let w = l.split(separator: " ")
+        if w.count == 2, w[1] == "archived", isGmailID(String(w[0])) { out.insert(String(w[0])) }
+    }
+    return out
+}
+
+/// Open mail pins whose thread labels.txt reports archived in Gmail.
+public func mailPinsArchived(_ asks: [OpenQuestion], queue: String, archived: Set<String>) -> [OpenQuestion] {
+    guard !archived.isEmpty else { return [] }
+    return asks.filter { q in mailPinThread(q.question, queue: queue).map(archived.contains) ?? false }
+}
+
+/// Typed into the manager when a mail pin closes because its thread left the Gmail inbox.
+public func mailArchivedMessage(_ q: OpenQuestion) -> String {
+    let tag = q.question.prefix { $0 != "]" }
+    return "[BOSS] Q\(q.id) closed: archived in Gmail (\(tag)]), nothing to do"
+}

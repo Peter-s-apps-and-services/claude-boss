@@ -55,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A local monitor, not a menu item: it sees the key before the focused terminal
         // does, and one place can accept both Cmd+= and Cmd++ (Shift+=) without two menu rows.
         fontKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if MainActor.assumeIsolated({ BossApp.store.needKey(event) }) { return nil }
             guard let step = fontStep(event) else { return event }
             MainActor.assumeIsolated { BossApp.store.stepFont(step) }
             return nil
@@ -99,6 +100,14 @@ struct BossApp: App {
                 Button("Send Diagnostics…") { BossApp.store.exportDiagnostics() }
             }
         }
+        // Opened only by the NEEDS YOU button; never at launch.
+        Window("NEEDS YOU", id: needsWindowID) {
+            NeedsWindowView(store: BossApp.store)
+                .frame(minWidth: 640, minHeight: 460)
+        }
+        .defaultSize(width: 1100, height: 680)
+        .commandsRemoved()   // no Window menu item: only the button opens it (off by default)
+        .windowResizability(.contentMinSize)
     }
 }
 

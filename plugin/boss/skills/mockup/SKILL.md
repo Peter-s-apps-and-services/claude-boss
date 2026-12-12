@@ -27,4 +27,4 @@ Find the real sizes: the smallest and largest the element is ever shown at (wind
 
 - No app code changes, no commits. The page is the only output.
 - Static HTML/CSS; a little vanilla JS only to switch states or sizes.
-- Before DONE run `boss:design-qa` at the real sizes above (the smallest one is where options break).
+- Before DONE run `boss:design-qa` at the real sizes above (the smallest one is where options break). Its geometry gate (arrows, text overflow, overlap, sideways scroll) must read `0/0/0/0`; a mockup with any non-zero count, or without `POLISH: PASS` from its polish review, is not done.

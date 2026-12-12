@@ -40,4 +40,4 @@ Claims about code cite `file:line` evidence; a claim you could not check locally
 ## Before DONE
 
 - Re-check every number against the raw data (re-run the query or re-read the file). Write "numbers checked against <source>" in the log.
-- Then `boss:design-qa` as `boss:review-page` says.
+- Then `boss:design-qa` as `boss:review-page` says, including its geometry gate: every diagram arrow and box must pass (`0/0/0/0`), and its polish review must read `POLISH: PASS`, before you report.

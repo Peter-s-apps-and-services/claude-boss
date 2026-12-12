@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arrowhead under a label (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+.lab { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); background: #2a2118; color: #fff; font: 12px/1 system-ui; padding: 3px 18px; z-index: 2; }
+</style>
+</head>
+<body>
+<h1>Arrowhead under a label</h1>
+<p>Expect FAIL arrows/head-covered: an opaque label is drawn over the arrowhead.</p>
+<ol>
+<li class="card"><h2>Step one</h2><p>Copy the text and paste it.</p></li>
+<li class="conn" aria-hidden="true"><span class="lab">then</span><svg width="24" height="48" viewBox="0 0 24 48"><line x1="12" y1="0" x2="12" y2="30" stroke="#8f7b57" stroke-width="3"/><polygon points="4,29 20,29 12,42" fill="#8f7b57"/></svg></li>
+<li class="card"><h2>Step two</h2><p>Check the badge on the dashboard.</p></li>
+</ol>
+</body>
+</html>

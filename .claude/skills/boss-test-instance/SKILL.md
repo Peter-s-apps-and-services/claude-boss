@@ -55,7 +55,7 @@ With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, ti
 |---|---|
 | `log task=<t0001 \| position \| title>` | opens the task's LOG sheet (TASK detail sheet when it has no team log) |
 | `review task=<...>` / `review-pick line=<n>` / `review-skip` / `review-unskip line=<n>` | REVIEW sheet: open it, toggle a row's select square (n = 1-based log line), SKIP n, UNSKIP |
-| `ask-pin question=<q> [options=a\|b] [followup=<id> note=<text>]` / `ask id=<n> [text=<answer> [send=1]]` | pins a Q&A question as `boss ask` would (answers its id); opens its sheet, fills the answer, send=1 presses SEND (typed to the test manager; 409 when not sent) |
+| `ask-pin question=<q> [options=a\|b] [team=<name>] [task=<id>] [followup=<id> note=<text>]` / `ask id=<n> [text=<answer> [send=1]]` | pins a Q&A question as `boss ask` would (answers its id); opens its sheet, fills the answer, send=1 presses SEND (typed to the test manager; 409 when not sent) |
 | `task-start task=<...>` | presses the TASK sheet's START (the test manager then spawns a real team: keep tasks harmless); 409 while the task's tile runs |
 | `hover tile=<session name>` (test sessions carry a test prefix) | shows the tile title's plan popover (needs a `## Plan` in its log) |
 | `click tile=<name>` | clicks the tile's title: pins the plan popover (or expands a tile without a plan) |
@@ -64,6 +64,8 @@ With a bare `BOSS_VAULT=` launch (no script) the manager is plain `mgr-test`, ti
 | `key key=esc` | the main window's Esc (closes a pinned popover, collapses a tile) |
 | `spawn team=<name> [dir=] [task=] [brief=] [model=]` | a test tile `test-<tag>-<name>` as `boss spawn` would make it, without the manager: dir defaults to `<projects>/<name>` (must exist and sit inside the scratch dir, else 400: pass `dir=`; `--seed` makes `projects/demo`), model haiku, brief "Only reply ok and wait.". Answers at once; 409 when it exists or the grid is full (15) |
 | `expand tile=<name>` / `collapse` | expands / collapses a tile |
+| `saved [open=1] [query=] [clear=1] [chip=all\|pinned\|task:<ref>] [pick=<id>] [check=<ids>\|all\|none] [pin=1] [dismiss=1] [undo=1] [list=<px>]` | the SAVED tab (open=1 as the SAVED button / ⇧⌘K); answers total, listed, checked, reader, undo, pinned. Shoot it with `shot window=needs`; seed answers by editing `answers` in state.json between a `kill -TERM` and a relaunch |
+| `needs-filter [query=] [clear=1] [team=all\|<team>] [focus=1]` | the NEEDS YOU tab's search box and team chips (team = a chip label as `chips` lists it: a team, MAIL or MGR); answers chips, team, listed, total, hero, lanes, searchFocused |
 | `sheet viewer=SKILLS\|RULES\|MCPS\|CHANGELOG [filter=all\|on\|off]` | opens that manager-column sheet (filter: SKILLS only) |
 | `settings` | opens the SETTINGS sheet (then `shot`, `close`) |
 | `diag` | Help > Send Diagnostics: writes the zip to `$S/home/Downloads` (then unzip it and check) |

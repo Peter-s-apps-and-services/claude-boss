@@ -48,6 +48,8 @@ public struct SavedState: Codable, Equatable, Sendable {
     public var teamCarried: [String: [String]] = [:]
     /// Email-watch queue.jsonl lines already pinned (the app pins them itself); nil = not yet on this build.
     public var queuePinned: Int?
+    /// NEEDS YOU cards in LATER (L), by card id.
+    public var snoozed: [String: Snooze] = [:]
     /// Top-level keys this version does not know (a newer app wrote them): written back
     /// unchanged, so running an older app for a day does not erase them.
     public var extra: [String: JSONValue] = [:]
@@ -59,7 +61,7 @@ public struct SavedState: Codable, Equatable, Sendable {
 
     static let keys: Set<String> = ["manager", "teams", "approveAll", "afk", "remote", "dayClosed",
                                     "afkSince", "remoteSince", "dayClosedSince", "today", "todayDate",
-                                    "costs", "questions", "asks", "nextAsk", "askReplies", "answers", "nextAnswer", "awake", "repoRoots", "carried", "teamCarried", "queuePinned", "schema"]
+                                    "costs", "questions", "asks", "nextAsk", "askReplies", "answers", "nextAnswer", "awake", "repoRoots", "carried", "teamCarried", "queuePinned", "snoozed", "schema"]
 
     /// Field by field, element by element: one bad entry (an unknown role, a relative dir,
     /// a wrong type) drops that entry, never the file. Unreadable means "fresh day", which
@@ -113,6 +115,12 @@ public struct SavedState: Codable, Equatable, Sendable {
         carried = field("carried") ?? []
         teamCarried = field("teamCarried") ?? [:]
         queuePinned = field("queuePinned")
+        // Entry by entry: one bad snooze drops only itself.
+        if case .object(let m)? = o["snoozed"] {
+            for (k, v) in m {
+                if let s = try? v.decoded(Snooze.self) { snoozed[k] = s } else { skipped += 1 }
+            }
+        } else if let v = o["snoozed"], v != .null { skipped += 1 }
         fileSchema = field("schema") ?? 0   // files before 0.9.x carry no number
         extra = o.filter { !Self.keys.contains($0.key) }
         self.skipped = skipped
@@ -144,6 +152,7 @@ public struct SavedState: Codable, Equatable, Sendable {
         try c.encode(carried, forKey: AnyKey("carried"))
         try c.encode(teamCarried, forKey: AnyKey("teamCarried"))
         try c.encodeIfPresent(queuePinned, forKey: AnyKey("queuePinned"))
+        if !snoozed.isEmpty { try c.encode(snoozed, forKey: AnyKey("snoozed")) }
         try c.encode(stateSchema, forKey: AnyKey("schema"))
     }
 

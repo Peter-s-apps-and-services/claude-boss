@@ -4,6 +4,7 @@ import BossCore
 
 struct ManagerColumn: View {
     let store: Store
+    @Environment(\.openWindow) private var openWindow
 
     private var managerTitle: String {
         guard let m = store.manager else { return String(localized: "MANAGER") }
@@ -33,24 +34,47 @@ struct ManagerColumn: View {
             }
             Rectangle().fill(Theme.border).frame(height: Theme.line)
             rulesRow
-            PanelSwitch(store: store)
-            Group { if store.showQA { QAPanel(store: store) } else { TaskList(store: store) } }.frame(height: 300)
         }
+        .onAppear { store.openNeedsWindow = { [openWindow] in openWindow(id: needsWindowID) } }
     }
 
     /// Every vault file is edited and every config viewed in a sheet inside the app:
     /// no hop to another app, whatever the Mac's default for .md is.
     private var rulesRow: some View {
-        HStack(spacing: 6) {
-            ForEach([Viewer.editRules, .editTasks, .rules, .skills, .mcps]) { v in
-                if v != .editRules { Text(v == .rules ? "|" : "·") }
-                Button(v.rawValue) { store.catalog.show(v, paths: store.files.paths, claudeHome: store.files.claudeHome) }
-                    .buttonStyle(.plain).font(Theme.mono(11, .heavy))
+        // SAVED n and NEEDS YOU n on one line when they fit; else SAVED drops its count; else the two buttons
+        // take a line of their own (NEEDS YOU stays readable); narrower still, the links take two lines
+        // (files | configs), split between links, never inside a word, and NEEDS YOU shrinks to its number.
+        ViewThatFits(in: .horizontal) {
+            rulesLine([.editRules, .editTasks, .rules, .skills, .mcps], compact: false, savedCount: true, fixed: true)
+            rulesLine([.editRules, .editTasks, .rules, .skills, .mcps], compact: false, fixed: true)
+            VStack(alignment: .leading, spacing: 4) {
+                rulesLine([.editRules, .editTasks, .rules, .skills, .mcps], button: false, fixed: true)
+                rulesLine([], compact: false, savedCount: true, fixed: true).padding(.bottom, 4)   // as much room below as the links have above
             }
-            Spacer()
+            VStack(alignment: .leading, spacing: 4) {
+                rulesLine([.editRules, .editTasks], button: false, fixed: true)
+                rulesLine([.rules, .skills, .mcps], compact: true, fixed: true)
+            }
+            rulesLine([.editRules, .editTasks, .rules, .skills, .mcps], compact: true, fixed: false)
         }
-        .padding(.horizontal, 10).frame(height: 28)
+        .padding(.horizontal, 10).padding(.vertical, 4).frame(minHeight: 28)   // grows with TEXT size: the NEEDS YOU button keeps its margin
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.line) }
+    }
+
+    private func rulesLine(_ links: [Viewer], compact: Bool = true, savedCount: Bool = false, button: Bool = true, fixed: Bool) -> some View {
+        HStack(spacing: 6) {
+            ForEach(links) { v in
+                if v != links.first { Text(v == .rules ? "|" : "·") }
+                Button(v.rawValue) { store.catalog.show(v, paths: store.files.paths, claudeHome: store.files.claudeHome) }
+                    .buttonStyle(.plain).font(Theme.mono(11, .heavy)).fixedSize(horizontal: fixed, vertical: false)
+                    .disabled(store.catalog.open != nil)   // a sheet up on the NEEDS YOU window: never swap it away
+            }
+            Spacer(minLength: 6)
+            if button {
+                SavedButton(store: store, count: savedCount)
+                NeedsButton(store: store, compact: compact)
+            }
+        }
     }
 }
 
@@ -179,109 +203,172 @@ struct WaitingStrip: View {
     }
 }
 
-/// TASKS | Q&A above the bottom panel. Q&A is red while a `boss ask` question is open.
-struct PanelSwitch: View {
-    let store: Store
+private struct NeedBadge: View {
+    let card: NeedCard
 
     var body: some View {
-        let red = !store.asks.isEmpty
-        HStack(spacing: 0) {
-            tab("TASKS \(store.tasks.items.count)", on: !store.showQA, red: false) { store.showQA = false }
-            Rectangle().fill(Theme.border).frame(width: Theme.line)
-            tab("Q&A · \(store.asks.count) Q · \(store.answers.count) A", on: store.showQA, red: red) { store.showQA = true }
-        }
-        .frame(height: 26)   // the divider Rectangle would otherwise take all the height it is offered
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.line) }
-    }
-
-    private func tab(_ title: LocalizedStringKey, on: Bool, red: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(Theme.mono(11, .heavy)).lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 26)
-                .foregroundStyle(red || on ? Theme.paper : Theme.ink)
-                .background(red ? Theme.accent : on ? Theme.ink : Theme.paper)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityValue(red ? "question waiting" : "")
+        let on = card.kind != nil && card.kind != .review
+        Text(verbatim: card.kind?.rawValue ?? "WAITING").font(Theme.mono(9, .heavy))
+            .lineLimit(1).fixedSize()
+            .frame(minWidth: 54).padding(.vertical, 2)
+            .foregroundStyle(on ? Theme.paper : card.kind == nil ? Theme.mute : Theme.ink)
+            .background(on ? Theme.accent : Theme.paper)
+            .overlay(Rectangle().strokeBorder(card.kind == nil ? Theme.mute : on ? Theme.accent : Theme.ink, lineWidth: 1))
     }
 }
 
-/// The Q&A tab: QUESTIONS (red, `boss ask`, click to answer) | ANSWERS (green, `boss answer`,
-/// kept until Alex dismisses them) sub-tabs, styled like the TASKS filters. One list at a
-/// time; every item is its own bordered card with a colored stripe and a gap between cards.
-struct QAPanel: View {
+extension NeedCard {
+    /// Counts first, team last: a long team name cuts only itself.
+    var meta: String {
+        var parts: [String] = []
+        if !asks.isEmpty { parts.append("\(asks.count) Q") }
+        if docs > 0 { parts.append(docs == 1 ? "1 doc" : "\(docs) docs") }
+        if blocked { parts.append("[?]") }
+        if let w = waitingOn { parts.append("waiting on \(w)") }
+        parts.append(team ?? task.map { "task \($0.ref)" } ?? "")
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+/// The card popup (catalog viewer .needCard), 760 wide like a document sheet, narrower in a narrow
+/// window: every pin with its options, text box and SEND (the same answer the sheet sends), the [?]
+/// strip (RESUME / ANSWER…), and REVIEW / OPEN LOG / LATER. CLOSE (Esc) returns to the list.
+struct NeedCardSheet: View {
     let store: Store
 
     var body: some View {
-        let answersTab = store.qaAnswersTab
+        let cat = store.catalog
+        let paths = store.files.paths
+        let card = cat.needCardID.flatMap { id in store.needs.first { $0.id == id } }
+        // Sized to the window it shows on: the NEEDS YOU window can be narrower than the sheet's 760.
+        let host = store.sheetOnNeeds ? NSApp.windows.first(where: isNeedsWindow) : NSApp.mainWindow
+        let win = host?.frame.size ?? CGSize(width: 800, height: 640)
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                tab("QUESTIONS \(store.asks.count)", Theme.accent, on: !answersTab) { store.qaPick = false }
-                tab("ANSWERS \(store.answers.count)", Theme.green, on: answersTab) { store.qaPick = true }
-            }
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: Theme.line) }
+            Header(verbatim: (card.map { c in c.kind.map { String(localized: String.LocalizationValue($0.rawValue)) } ?? String(localized: "WAITING") } ?? ""),
+                   trailing: card?.meta ?? "")
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    if answersTab { answerList } else { questionList }
+                VStack(alignment: .leading, spacing: 14) {
+                    if let c = card {
+                        HStack(alignment: .top, spacing: 8) {
+                            NeedBadge(card: c)
+                            Text(verbatim: c.title).font(Theme.prose(14, .bold)).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let t = c.task, t.status == .waiting { WaitingStrip(catalog: cat, task: t, paths: paths).padding(.leading, -28) }
+                        ForEach(c.asks) { q in
+                            NeedQuestion(store: store, question: q, task: c.task)
+                                .padding(10).qaCard(Theme.accent)
+                        }
+                    } else {
+                        Text("Nothing left on this card.").font(Theme.mono(11)).foregroundStyle(Theme.mute)
+                    }
                 }
-                .padding(8).padding(.trailing, 3)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .themedScroller()
             }
-            .background((answersTab ? Theme.green : Theme.accent).opacity(0.06))
-        }
-    }
-
-    @ViewBuilder private var questionList: some View {
-        if store.asks.isEmpty {
-            empty("No questions waiting. \(store.files.paths.managerName) pins them here when it needs you.")
-        }
-        ForEach(store.asks) { q in
-            Button {
-                store.catalog.showAsk(q, task: store.tasks.items.first { q.isLinked(to: $0) }, paths: store.files.paths)
-            } label: {
-                HStack(alignment: .top, spacing: 8) {
-                    Text("Q\(q.id)").font(Theme.mono(10, .heavy)).foregroundStyle(Theme.accent)
-                    Text(q.question.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
-                        .font(Theme.prose(11, .bold)).lineLimit(2).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    if let n = q.taskID ?? q.task.map(String.init) { Text("task \(n)").font(Theme.mono(10)).foregroundStyle(Theme.mute) }
+            Rectangle().fill(Theme.border).frame(height: Theme.line)
+            HStack(spacing: 6) {
+                if let c = card, let t = c.task {
+                    if c.docs > 0 {
+                        BlockButton(title: c.docs == 1 ? "REVIEW 1 DOC…" : "REVIEW \(c.docs) DOCS…") { cat.showReview(t, paths: paths) }
+                            .fixedSize().help("documents waiting for your review")
+                    }
+                    if t.team != nil {
+                        BlockButton(title: "OPEN LOG") { cat.showLog(t, paths: paths) }.fixedSize()
+                    }
                 }
-                .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                if let c = card {
+                    if store.isSnoozed(c) {
+                        BlockButton(title: "BACK TO NOW") { store.wakeNeed(c.id) }.fixedSize()
+                            .help("Back in NOW at once")
+                    } else if c.onUser {
+                        BlockButton(title: "LATER") {
+                            // The window's L on its card: the window moves on to the next card.
+                            if store.needsHero?.id == c.id { store.needsLater() } else { store.snoozeNeed(c.id) }
+                            cat.open = nil
+                        }
+                        .fixedSize().help("Snooze until 09:00, or until something new lands on this card")
+                    }
+                }
+                Spacer(minLength: 0)
+                BlockButton(title: "CLOSE") { cat.open = nil }.frame(width: 80)
+                    .keyboardShortcut(.cancelAction)
             }
-            .buttonStyle(.plain).help(q.question)
-            .qaCard(Theme.accent)
+            .padding(8)
+        }
+        .frame(width: min(760, max(320, win.width - 40)), height: min(580, max(320, win.height - 60)))
+        .background(Theme.paper)
+        .foregroundStyle(Theme.ink)
+    }
+}
+
+/// One pinned question inside a NEEDS YOU card: options fill its own box (like the sheet's cards),
+/// SEND answers only this pin through the same path as the sheet; SHEET opens that sheet.
+struct NeedQuestion: View {
+    let store: Store
+    let question: OpenQuestion
+    let task: TaskItem?
+
+    var body: some View {
+        let q = question
+        let draft = Binding(get: { store.needDrafts[q.id] ?? "" }, set: { store.needDrafts[q.id] = $0 })
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
+                Text(verbatim: "Q\(q.id)").font(Theme.mono(10, .heavy)).foregroundStyle(Theme.accent)
+                Text(q.question).font(Theme.prose(11)).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    store.catalog.showAsk(q, task: task, paths: store.files.paths)
+                    if let d = store.needDrafts[q.id], !d.isEmpty { store.catalog.answerText = d }   // carry the card's draft over
+                } label: {
+                    Text("SHEET").font(Theme.mono(9, .heavy)).padding(.horizontal, 4).frame(height: 18)
+                        .overlay(Rectangle().strokeBorder(Theme.border, lineWidth: 1)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help("open in the answer sheet").accessibilityLabel("Open Q\(q.id) in the answer sheet")
+            }
+            if q.asked != nil || q.note != nil { FollowupBlock(asked: q.asked, note: q.note, followup: q.followup != nil) }
+            ForEach(q.options, id: \.self) { o in
+                let (label, explain) = splitOption(o)
+                let selected = draft.wrappedValue == label
+                Button { draft.wrappedValue = label } label: {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(selected ? "■" : "□").font(Theme.mono(11, .bold))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label).font(Theme.prose(11, .bold)).fixedSize(horizontal: false, vertical: true)
+                            if !explain.isEmpty {
+                                Text(explain).font(Theme.prose(10)).foregroundStyle(selected ? Theme.paper.opacity(0.85) : Theme.mute)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(selected ? Theme.paper : Theme.ink)
+                    .background(selected ? Theme.ink : Theme.paper)
+                    .overlay(Rectangle().strokeBorder(selected ? Theme.ink : Theme.border, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                TextField("your answer", text: draft, axis: .vertical)
+                    .lineLimit(1...4).textFieldStyle(.plain).font(Theme.prose(11))
+                    .padding(5).background(Theme.paper)
+                    .overlay(Rectangle().strokeBorder(Theme.border, lineWidth: 1))
+                    .accessibilityLabel("Answer to Q\(q.id)")
+                BlockButton(title: "SEND", filled: true, tint: Theme.accent) { send() }
+                    .frame(width: 60)
+                    .disabled(typedAnswer(draft.wrappedValue) == nil)
+                    .help("Sends this answer to \(store.files.paths.managerName), as the answer sheet does")
+            }
         }
     }
 
-    @ViewBuilder private var answerList: some View {
-        if store.answers.isEmpty {
-            empty("Answers \(store.files.paths.managerName) gives you in chat are kept here until you dismiss them.")
-        }
-        ForEach(store.answers) { a in AnswerCard(store: store, answer: a) }
-    }
-
-    /// Same shape as the TASKS filters; the selected tab fills with its color.
-    private func tab(_ title: LocalizedStringKey, _ color: SwiftUI.Color, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(Theme.mono(11, .bold)).lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 26)
-                .foregroundStyle(on ? Theme.paper : color)
-                .background(on ? color : Theme.paper)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .overlay(alignment: .trailing) { Rectangle().fill(Theme.border).frame(width: Theme.line) }
-    }
-
-    private func empty(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(Theme.mono(11)).foregroundStyle(Theme.mute)
-            .fixedSize(horizontal: false, vertical: true)
-    }
+    private func send() { store.sendNeedAnswer(question) }
 }
 
 extension View {
@@ -290,60 +377,6 @@ extension View {
         background(Theme.paper)
             .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 4) }
             .overlay(Rectangle().strokeBorder(Theme.border, lineWidth: Theme.line))
-    }
-}
-
-/// One saved answer: question as the title (click folds it), × dismisses, markdown body,
-/// and a COPY row per web link so a URL is one click from the clipboard.
-struct AnswerCard: View {
-    let store: Store
-    let answer: SavedAnswer
-
-    var body: some View {
-        let folded = store.foldedAnswers.contains(answer.id)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 6) {
-                Button {
-                    if folded { store.foldedAnswers.remove(answer.id) } else { store.foldedAnswers.insert(answer.id) }
-                } label: {
-                    HStack(alignment: .top, spacing: 6) {
-                        Text(folded ? "▸" : "▾")
-                        Text(answer.question).font(Theme.prose(11, .bold)).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(answer.question)
-                .accessibilityValue(folded ? "collapsed" : "expanded")
-                Button { store.dismissAnswer(answer.id) } label: {
-                    Text("×").font(Theme.mono(11, .heavy)).frame(width: 18, height: 18)
-                        .background(Theme.paper).overlay(Rectangle().strokeBorder(Theme.border, lineWidth: Theme.line))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help("dismiss").accessibilityLabel("Dismiss answer")
-            }
-            .font(Theme.mono(11, .heavy))
-            .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 5)
-            .background(Theme.green.opacity(0.12))
-            if !folded {
-                Rectangle().fill(Theme.border).frame(height: Theme.line)
-                VStack(alignment: .leading, spacing: 6) {
-                    MarkdownView(text: answer.text)
-                    ForEach(answerLinks(answer.text), id: \.self) { link in LinkRow(link: link) }
-                    Text(meta).font(Theme.mono(10)).foregroundStyle(Theme.mute)
-                }
-                .padding(.leading, 12).padding([.trailing, .vertical], 8)
-            }
-        }
-        .qaCard(Theme.green)
-    }
-
-    private var meta: String {
-        let when = ISO8601DateFormatter().date(from: answer.at)
-            .map { $0.formatted(date: Calendar.current.isDateInToday($0) ? .omitted : .abbreviated, time: .shortened) } ?? ""
-        return ([store.files.paths.managerName, when] + ((answer.taskID ?? answer.task.map(String.init)).map { [String(localized: "task \($0)")] } ?? [])).filter { !$0.isEmpty }
-            .joined(separator: " · ")
     }
 }
 
@@ -410,3 +443,12 @@ private struct WaitingBadge: View {
     }
 }
 
+
+extension Store {
+    /// NEEDS YOU keys, from the app's keyDown monitor: only in the NEEDS YOU window (NeedsWindow.swift).
+    /// True when the key was used.
+    func needKey(_ e: NSEvent) -> Bool {
+        guard let w = e.window, isNeedsWindow(w) else { return false }
+        return needsWindowKey(e) || savedWindowKey(e)
+    }
+}

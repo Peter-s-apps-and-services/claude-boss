@@ -107,7 +107,8 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
     @ObservationIgnored var onProgramStatus: ((Session) -> Void)?
     @ObservationIgnored var onExit: ((Session) -> Void)?
     /// Alex answered this session's NEEDS-HUMAN (tile buttons or typed in the terminal).
-    @ObservationIgnored var onAnswered: ((Session, String) -> Void)?
+    /// Args: the session, the NEEDS-HUMAN question answered, the answer.
+    @ObservationIgnored var onAnswered: ((Session, String?, String) -> Void)?
 
     init(spec: LaunchSpec) {
         precondition(spec.dir.hasPrefix("/"))
@@ -245,7 +246,7 @@ final class Session: NSObject, LocalProcessTerminalViewDelegate {
         guard Date().timeIntervalSince(permissionClosedAt) >= 1 else { return }
         guard canAnswerQuestion, let line = typedAnswer(raw) else { return }
         type(line)
-        onAnswered?(self, line)
+        onAnswered?(self, question, line)
         question = nil
         replyDraft = nil
         assert(question == nil && replyDraft == nil)

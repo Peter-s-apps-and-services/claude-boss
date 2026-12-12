@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordinary page that must pass (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+code { background: #e3d6b8; padding: 3px 6px; border-radius: 4px; font: 15px/1.3 monospace; } mark { padding: 2px 4px; }
+.card + .card, .card + details, details + .scroller { margin-top: 12px; display: block; }
+.tile { display: flex; align-items: center; gap: 8px; } .kpi { font-size: 22px; } .trend { display: inline-block; font-size: 10px; color: #1f5e2c; }
+.pill { display: inline-block; overflow: hidden; line-height: 1; height: 15px; font-size: 15px; background: #d9e8c8; padding: 0 6px; border-radius: 8px; }
+.badge-abs { position: absolute; top: -8px; right: 10px; background: #8a1c0c; color: #fff; font: 11px/1 system-ui; padding: 3px 6px; border-radius: 4px; }
+.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.scroller { overflow-x: auto; } .wide { width: 900px; background: #ebe1c9; border: 1px solid #d3c3a2; padding: 8px; }
+.term { white-space: nowrap; overflow: hidden; font: 12px/1.4 monospace; background: #2a2118; color: #f3ebd8; padding: 4px; }
+</style>
+</head>
+<body>
+<h1>Ordinary page that must pass</h1>
+<p>Expect PASS: things that look like defects to a naive checker but are fine.</p>
+<div class="card"><p>Run <code>npm run build</code> and then <code>npm run deploy:preview</code> from the repo root, then <mark>check the badge</mark> on the dashboard.</p></div>
+<div class="card tile"><span class="kpi">42 ms</span> <span class="trend">&#9650;</span> <span class="pill">Done</span><span class="badge-abs">NEW</span></div>
+<div class="card"><p class="name" title="A very long project name that is deliberately shortened with an ellipsis">A very long project name that is deliberately shortened with an ellipsis</p></div>
+<details><summary>Backups</summary><div class="card">Hidden card one</div><div class="card">Hidden card two</div></details>
+<div class="scroller"><div class="wide">A wide table row inside its own sideways scroller</div></div>
+<div class="card"><div class="term" data-gate-clip>$ npm run build -- --watch --verbose --log-level=debug --out dist/</div></div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overflows only on a real phone (gate fixture)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 34rem; padding: 2rem 16px; font: 17px/1.5 Georgia, serif; background: #f3ebd8; color: #2a2118; }
+ol { list-style: none; margin: 0; padding: 0; }
+.card { background: #ebe1c9; border: 1px solid #d3c3a2; border-radius: 10px; padding: 1rem; position: relative; }
+.conn { display: flex; justify-content: center; height: 48px; position: relative; }
+.conn svg { display: block; }
+.row { width: 440px; max-width: none; background: #ebe1c9; border: 1px solid #d3c3a2; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>Overflows only on a real phone</h1>
+<p>Expect FAIL h-scroll at 390 only: a 440 px row fits the 500 px headless floor but not a true 390 px phone. Passes at 1440.</p>
+<div class="row">A 440 px wide row</div>
+</body>
+</html>

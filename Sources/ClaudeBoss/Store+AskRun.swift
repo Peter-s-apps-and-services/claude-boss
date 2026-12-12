@@ -34,7 +34,7 @@ extension Store {
     func bringToFront() {
         guard !launchInBackground, !afk else { return }   // AFK: held; toggleAFK raises it on return
         NSApp.activate(ignoringOtherApps: true)
-        if let w = NSApp.windows.first(where: { $0.sheetParent == nil && $0.canBecomeMain }) {
+        if let w = NSApp.windows.first(where: { $0.sheetParent == nil && $0.canBecomeMain && !isNeedsWindow($0) }) {
             if w.isMiniaturized { w.deminiaturize(nil) }
             w.makeKeyAndOrderFront(nil)
         }

@@ -65,6 +65,27 @@ extension Store {
         if Int((acked ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) != done {
             try? String(done).write(toFile: ackedPath, atomically: true, encoding: .utf8)
         }
+        syncArchivedMail(dir: dir, queue: queue)
+    }
+
+    /// Mail pins archived in Gmail: closes each open mail pin labels.txt (written by watch.sh from
+    /// get_thread METADATA_ONLY) reports archived, then lists the open ones' thread ids in pinned.txt
+    /// for the next watch run. A missing, stale or unclear labels.txt closes nothing.
+    private func syncArchivedMail(dir: String, queue: String) {
+        let labels = try? String(contentsOfFile: dir + "/labels.txt", encoding: .utf8)
+        let gone = mailPinsArchived(asks, queue: queue, archived: archivedThreads(labels, now: Date()))
+        if !gone.isEmpty {
+            asks.removeAll { q in gone.contains { $0.id == q.id } }
+            persist()
+            for q in gone {
+                Log.info("mail pin Q\(q.id) closed: archived in Gmail")
+                _ = typeToManager(mailArchivedMessage(q))   // dead mgr: still closed
+            }
+        }
+        let pinned = mailPinnedFile(asks, queue: queue), path = dir + "/pinned.txt"
+        if (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" != pinned {
+            try? pinned.write(toFile: path, atomically: true, encoding: .utf8)
+        }
     }
 
     /// ponytail: last 512 KB only (~a day of runs); today's count undercounts if Haiku output balloons.

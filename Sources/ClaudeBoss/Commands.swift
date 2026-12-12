@@ -17,6 +17,8 @@ struct BossCommands: Commands {
                 if confirm(String(localized: "Restart the manager?"), button: String(localized: "Restart")) { BossApp.store.restart() }
             }.keyboardShortcut("r", modifiers: [.command, .shift])
             Divider()
+            Button("Saved Answers") { BossApp.store.openSaved() }.keyboardShortcut("k", modifiers: [.command, .shift])
+            Divider()
             Button("Toggle AFK") { BossApp.store.toggleAFK() }.keyboardShortcut("a", modifiers: [.command, .shift])
             Button("Toggle Remote") { BossApp.store.toggleRemote() }.keyboardShortcut("e", modifiers: [.command, .shift])
             Button("Reload Skills and Plugins") { BossApp.store.startReload() }.keyboardShortcut("l", modifiers: [.command, .shift])

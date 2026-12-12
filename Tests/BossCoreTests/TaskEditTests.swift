@@ -89,7 +89,7 @@ private func edit(_ ref: String?, _ f: (inout TaskEdit) -> Void) throws -> (text
     let w = "- [/] A | t | /d | waiting: P - x ^tbbbb"
     #expect(try applyTaskEdit(w, e).line == "- [x] A | t | /d | waiting: P - x ^tbbbb")
     // Emoji with a zero-width joiner and RTL marks are not control characters.
-    e = TaskEdit(); e.ref = "tbbbb"; e.title = "👩‍💻 fix \u{200F}שלום"
+    e = TaskEdit(); e.ref = "tbbbb"; e.title = "👩‍💻 fix \u{200F}سلام"
     #expect(try applyTaskEdit(w, e).line.hasPrefix("- [/] 👩‍💻 fix"))
     // A dir field with no path is all note: kept on a status edit, kept as note when a dir is set.
     let n = "- [ ] A | t | committed locally ^tbbbb"
